@@ -48,6 +48,7 @@ nav button{flex:none;background:none;border:0;color:var(--dim);padding:8px 12px;
 nav button.on{background:var(--acc2);color:#fff}
 #view{padding:6px 10px 90px}
 .bar{display:flex;gap:8px;align-items:center;margin:8px 0}
+.rform{flex-wrap:wrap}.rform input[type=text]{flex:1 1 140px}.rform .btn{flex:none}
 .bar input[type=search],.bar input[type=text]{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:11px 12px;font-size:1rem}
 .btn{background:#21262d;color:var(--fg);border:0;border-radius:10px;padding:9px 13px;font-size:.9rem;cursor:pointer}
 .btn.p{background:var(--acc2)}
@@ -87,7 +88,7 @@ h3{margin:16px 4px 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const enc=encodeURIComponent;
-const TABS=[['search','Search'],['queue','Queue'],['albums','Albums'],['artists','Artists'],['genres','Genres'],['new','Recently added'],['history','History'],['lists','Playlists']];
+const TABS=[['search','Search'],['queue','Queue'],['radio','Radio'],['albums','Albums'],['artists','Artists'],['genres','Genres'],['new','Recently added'],['history','History'],['lists','Playlists']];
 let S={},tab='search',dragSeek=false,dragVol=false,items=[],groups=[],lastQ='',histMost=false,lastTc=-1,lastQn=-1,cache={};
 let toastT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600);}
@@ -114,12 +115,13 @@ function draw(){
  if(!dragVol)$('#vol').value=S.vol;
  $('#seek').disabled=!S.canSeek;
  tick();
- $('#love').style.display=S.lfm&&S.has?'inline-block':'none';
+ $('#love').style.display=S.lfm&&S.has&&!S.radio?'inline-block':'none'; // (a radio station cannot be loved)
  if(lastLc!==null&&S.lc!==lastLc&&S.lm){toast(S.lm);loveDone(S.lm);}
  lastLc=S.lc;
  const key=S.has?S.tc+'|'+S.title:'-';
  if(key!==artKey){artKey=key;loadArt();}
  if(tab==='queue'&&(S.tc!==lastTc||S.qn!==lastQn||S.qi!==lastQi))loadQueue(true);
+ if(tab==='radio'&&(S.tc!==lastTc||S.qi!==lastQi))refreshRadioList(true); // (which station is playing)
  lastTc=S.tc;lastQn=S.qn;lastQi=S.qi;
 }
 let lastQi=-1,artKey=null,lastLc=null;
@@ -155,7 +157,7 @@ function tick(){
  if(dragSeek)return;
  const d=S.dur||0,p=curPos();
  $('#seek').max=Math.max(1,Math.floor(d));$('#seek').value=Math.floor(p);
- $('#t0').textContent=fmt(p);$('#t1').textContent=d?fmt(d):'-:--';
+ $('#t0').textContent=fmt(p);$('#t1').textContent=d?fmt(d):(S.radio?'LIVE':'-:--');
 }
 setInterval(tick,250);setInterval(poll,1000);
 $('#pp').onclick=()=>cmd({c:'toggle'});
@@ -190,7 +192,7 @@ $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)
 function show(t){
  tab=t;
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- if(t==='search')viewSearch();else if(t==='queue')loadQueue();
+ if(t==='search')viewSearch();else if(t==='queue')loadQueue();else if(t==='radio')loadRadio();
  else if(t==='albums'||t==='artists'||t==='genres')loadGroups(t);
  else if(t==='new')loadItems('/api/recent','Nothing in the library yet');
  else if(t==='history')viewHistory();else if(t==='lists')loadPlaylists();
@@ -219,7 +221,16 @@ V().onclick=async e=>{
  if(a==='saveqgo')return saveQueue();
  if(a==='saveqno')return loadQueue(true);
  if(a==='recent'||a==='most'){histMost=a==='most';return viewHistory();}
+ if(a==='radd')return addStation();
  if(!row)return;
+ if(row.dataset.s!==undefined){ // a station
+  const i=+row.dataset.s,u=row.dataset.u,nm=row.dataset.nm;
+  if(a==='rrm'){if(!confirm('Remove "'+nm+'" from the list?'))return;await cmd({c:'radioremove',v:i,u:u});return refreshRadioList(true);}
+  if(a==='rname'){const n=prompt('Station name',nm);if(n===null)return;await cmd({c:'radiorename',v:i,u:u,name:n});return refreshRadioList(true);}
+  const r=await cmd({c:'radioplay',v:i,u:u});
+  if(r&&r.ok&&!r.problem)toast('Playing '+nm);
+  return refreshRadioList(true);
+ }
  if(row.dataset.q!==undefined){
   const q=+row.dataset.q;
   if(a==='qnext'){await cmd({c:'qnext',v:q});toast('Plays next');return loadQueue(true);}
@@ -318,6 +329,29 @@ async function openList(g){
 function viewHistory(){
  V().innerHTML='<div class="bar"><button class="btn'+(histMost?'':' p')+'" data-a="recent">Recently played</button><button class="btn'+(histMost?' p':'')+'" data-a="most">Most played</button></div><div id="hl"></div>';
  j('/api/history?most='+(histMost?1:0)).then(r=>{$('#hl').innerHTML=r.items.length?playBar()+trackRows(r.items,true):empty('Nothing played yet');}).catch(()=>{$('#hl').innerHTML=empty('Could not load');});
+}
+// ---- radio: stations from radio.txt. The form is drawn once; only the list underneath is drawn again (so what is typed stays)
+function hostOf(u){try{return new URL(u).host;}catch(e){return u;}}
+function loadRadio(){
+ V().innerHTML='<div class="bar rform"><input type="text" id="rn" placeholder="Name (optional)" maxlength="60" autocomplete="off"><input type="text" id="ru" placeholder="Address: a stream, or a .pls / .m3u" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button class="btn p" data-a="radd">Add</button></div><div id="rl"></div>';
+ refreshRadioList(false);
+}
+async function refreshRadioList(quiet){
+ const box=$('#rl');if(!box)return;
+ const y=window.scrollY;
+ if(!quiet)box.innerHTML=empty('Loading...');
+ try{
+  const r=await j('/api/radio');
+  if(!$('#rl'))return;
+  $('#rl').innerHTML=r.items.length?r.items.map(s=>'<div class="row'+(s.p?' now':'')+'" data-s="'+s.i+'" data-u="'+esc(s.u)+'" data-nm="'+esc(s.n)+'"><span class="n">'+(s.p?'&#9654;':s.i+1)+'</span><div class="txt"><b>'+esc(s.n)+'</b><small>'+esc(hostOf(s.u))+'</small></div><button data-a="rname" title="Rename">&#9998;</button><button data-a="rrm" title="Remove">&#10005;</button></div>').join(''):empty('No stations yet: add one above');
+  if(quiet)window.scrollTo(0,y);
+ }catch(e){if(!quiet)box.innerHTML=empty('Could not load');}
+}
+async function addStation(){
+ const u=$('#ru').value.trim(),n=$('#rn').value.trim();
+ if(!u){toast('Type the address of the station');$('#ru').focus();return;}
+ const r=await cmd({c:'radioadd',name:n,url:u});
+ if(r&&r.ok&&!r.problem){$('#ru').value='';$('#rn').value='';toast('Added to the list');refreshRadioList(true);}
 }
 // ---- queue
 // "Save as playlist": the name is typed in the bar itself (the whole queue is saved, like on the Switch)

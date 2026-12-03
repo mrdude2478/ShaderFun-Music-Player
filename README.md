@@ -32,6 +32,7 @@ file straight to your switch, press down on the left stick and your new shader s
 🆕 Recently Added: the newest songs of your library on the main menu, with the number of songs set in Settings\
 📡 ListenBrainz: send what you play to your ListenBrainz profile\
 🎶 Last.fm: send what you play to Last.fm too (each user signs in with their own API key, on the Switch)\
+📻 Internet Radio: MP3 stations from the main menu, with the song titles, in the queue like any song, and on the web remote\
 📱 Web Remote: control the player, search and manage the queue from a web page on your phone or laptop
 
 ## Installation
@@ -44,6 +45,7 @@ sdmc:/switch/shaderfun/\
 ├── images/         # Images for shaders (iChannel2/iChannel3) and 3D model skins\
 ├── models/         # 3D models (.obj) and their pictures\
 ├── playlists/      # Playlists (.m3u), created from the in-app library\
+├── radio.txt       # Your internet radio stations (see Internet radio)\
 ├── cache/          # Created automatically: temporary downloads of network songs\
 ├── smb.ini         # Created automatically: your network share details (see Network music)\
 ├── smb.log         # Created automatically: a small log of network activity, restarted on every run\
@@ -208,6 +210,7 @@ A small web server inside the app: open its page in the browser of a phone, tabl
 - Shows what is playing with its **cover art** (tap the cover to see it bigger, together with the song's tags and file details: the same as R3 on the Switch), a seek bar, previous / play-pause / next, volume and the play mode (tap it to cycle).\
 - **Search** songs, albums and artists (the whole library: SD card, network share and USB drives). Tap a song to play the list from there, **&#10515;** plays it next, **+** adds it to the queue.\
 - **Queue**: the songs in play order; tap one to jump to it, play one next, remove one, or clear the queue. Every song except the one that is playing has **up and down arrows** (the little triangles) to move it one place: tap the arrow again to move it further, the page keeps the song under your finger and flashes it. In the normal modes this reorders the queue itself; in shuffle only the play order changes. The song that is playing keeps playing, also when a song is moved above or below it, and a move is refused (the list is refreshed) if the queue changed in the meantime. **Save as playlist** saves the queue in the order the page shows it, so arrange it first and save it afterwards (the same as *Save the queue as a playlist* on the Switch, but in the order you see): type a name in the bar that opens (it is made safe for a file name, 48 characters at most, and if the name exists a number is added: *Name 2*) and press Save or Enter. The playlist is in the Playlists list on the page and on the Switch at once.\
+- **Radio**: your stations (see *Internet radio*). Tap one to play it, with the pencil to rename it and the cross to remove it. The form at the top adds a station: type the address (and a name if you like) and press Add. While a station plays the length shows **LIVE** and there is no heart.\
 - **Albums**, **Artists**, **Genres** (with a filter box), **Recently added**, **History** (recently played / most played) and **Playlists**: open one, then *Play all* or *Add all to queue*.\
 **Good to know:** there is no password and the connection is plain HTTP, so use it on a network you trust (a home network): anyone on it who knows the address can control the player. Do not forward the port to the internet. The page only works while the app is running and the console is awake and on Wi-Fi. The Switch's own screen follows what you do from the phone: if its queue page is open, it updates at once. Songs are played from the Switch: nothing is streamed to the phone. The cover is the picture inside the song's file; if there is none, a `cover`, `folder`, `front` or `albumart` picture (jpg, png or webp) in the same folder is used; with neither, a note symbol is shown. Covers over 6 MB are skipped.\
 **Love:** when Last.fm is set up, a heart button appears next to the play mode and in the song details: it loves the song that is playing on Last.fm. The button in the song details shows *Sending...* and then *Loved on Last.fm* when Last.fm has answered (or the reason if it did not, and it can be tried again); the message also appears at the bottom of the page. The details are for the song they were opened for: if another song has started since, the heart is refused instead of loving the wrong song, and you open the details again.\
@@ -332,6 +335,23 @@ Song paths in the database look like `usb://<drive id>/Music/Album/01 Song.mp3`,
 The **USB library** row (shown once a drive has been scanned) lists every scanned drive, with *connected* or *not connected*. Each drive has **Search**, **Albums**, **Artists**, **Genres**, **All songs** and **Playlists**,\
 and you can browse them while the drive is unplugged. Playing needs the drive; if it is missing a message says so. **Forget this drive** (press A twice) removes a drive and its songs from the database; scanning it again brings it back.\
 USB music of drives that are plugged in also appears in the main Albums, Artists, Genres, All songs and Search pages.
+
+## Internet radio
+Play internet radio stations. The **Radio** row on the main menu (under *Internet radio*) is there while Wi-Fi is on and disappears when it is off, since a station needs the internet.\
+**Adding stations:**\
+- On the Switch: Radio, **Add a station**. The keyboard asks for the address, then for a name (leave it empty to use the address). The Switch keyboard holds 250 characters at most and has no paste, so for a long address use one of the next two ways.\
+- On the web remote: the **Radio** tab has a form for the address and the name. Paste the address from your phone.\
+- In the file `sdmc:/switch/shaderfun/radio.txt`, one station per line, as `Name | address` (lines starting with `#` are ignored). The file is read again by itself within a few seconds when it is changed, so you can edit it over FTP while the app runs:\
+`Radio Paradise | http://stream.radioparadise.com/mp3-128`\
+**The address** is a stream, such as `http://host:8000/stream` (https works too), or a `.pls` / `.m3u` playlist that names one: the app follows it. `host:8000/stream` without `http://` is accepted. A station is not added twice.\
+**Playing:** A on a station plays it and puts all the stations in the queue, so *next* and *previous* (also the buttons on the screen and the web remote) move to the station after or before it. The playback screen shows the song that is on (the title the station sends) with the station's name under it, the time that you have been listening and **LIVE**; there is nothing to seek in. The sound goes through the equalizer, the visualizer and the shaders like any song, the volume and the sleep timer work too. **Pause hangs up** and play connects again (a live stream cannot be caught up with). If the connection breaks it connects again by itself (*Reconnecting...*); a station that never works, or that breaks off again and again, is given up with a message that says why, and play tries again.\
+**X on a station** opens its options: **Add to queue**, **Rename** and **Remove from the list** (press A twice). **L3** adds the station to the queue, as it does for a song. On a station in the queue or in the track info X opens the station page.\
+**Not supported:** AAC streams, Ogg / Opus / FLAC streams and HLS (`.m3u8` lists that cut a stream into files). The station says so, with *use the station's MP3 address if it has one*: most stations offer an MP3 stream as well, and an address that is a web page (the station's site) is recognised too.\
+**Good to know:**\
+- Stations are not written to the play history, not scrobbled, have no lyrics, and cannot be saved in a playlist (the playlist is saved without them and the message says so).\
+- A station that was playing when you closed the app is still in the queue, but it does not connect by itself at the start: press play.\
+- `smb.log` has the lines `radio: ...` (connecting, the format, each title, why a connection ended).\
+- The stream is decoded with libmpg123, the same decoder SDL2_mixer uses for your MP3 files. The part of the app that handles the stream is tested without a Switch: see `tools/radio-test`.
 
 ## Lyrics
 With the library closed, push the **right stick right** to show lyrics and **left** to hide them (Settings, **Right stick left / right** must be on *lyrics*, the default). They stay on for the next songs and hide\
@@ -509,6 +529,7 @@ Prerequisites:\
 devkitPro with Switch toolchain\
 SDL2, SDL2_mixer (2.6 or newer recommended: gives track tags, duration and accurate seeking), SDL2_image, SDL2_ttf\
 OpenGL ES 2.0\
+libmpg123 (devkitPro `switch-mpg123`: it is installed with SDL2_mixer, internet radio calls it directly)\
 The SDL2 libraries come from devkitPro's package manager (the codec libraries SDL2_mixer needs are installed with it):\
 `pacman -S switch-sdl2 switch-sdl2_mixer switch-sdl2_image switch-sdl2_ttf`\
 (`pacman -Qi switch-sdl2_mixer` shows which SDL2_mixer version you have; use `dkp-pacman` if that is what your install calls it.)
@@ -571,6 +592,8 @@ cd shaderfun\
 make
 
 ## Troubleshooting
+A radio station does not play:\
+The screen says why. *Could not connect*: the address is wrong, the station is down, or Wi-Fi is off. *The station was not found (404)*: check the address. *AAC / Ogg streams are not supported* and *This is a web page, not a stream*: look for the station's MP3 stream address (the station's website often has a *listen* link or a playlist file). *Not an MP3 stream*: the station sends something else than MP3 (often AAC) under an MP3 label. `smb.log` has the lines `radio: ...` with the details.\
 No Audio:\
 Ensure music files are in supported formats\
 Check volume isn't muted\
@@ -636,6 +659,7 @@ SDL2_mixer - Audio mixing library\
 [ListenBrainz](https://listenbrainz.org) - scrobbling, from the MetaBrainz Foundation\
 [libcurl](https://curl.se) and [mbedTLS](https://www.trustedfirmware.org/projects/mbed-tls/) - secure web requests (online lyrics, ListenBrainz, Last.fm)\
 [lrclib.net](https://lrclib.net) - free online lyrics\
+[mpg123](https://www.mpg123.de) - the MP3 decoder (LGPL 2.1), used by SDL2_mixer and directly by the internet radio\
 [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT License) - the QR code of the web remote\
 DejaVu Sans - UI font (see DejaVu-LICENSE.txt)\
 Switch Homebrew Community\

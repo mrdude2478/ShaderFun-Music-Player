@@ -1,3 +1,4 @@
+#include "radio.h"
 #include "library.h"
 #include "db.h"
 
@@ -671,7 +672,10 @@ bool savePlaylist(const std::string& path, const std::vector<std::string>& track
 	std::ofstream f(path);
 	if (!f.is_open()) return false;
 	f << "#EXTM3U\n";
-	for (const std::string& t : tracks) f << t << "\n";
+	for (const std::string& t : tracks) {
+		if (radio::isRadioPath(t)) continue; // an internet station is not a song of a playlist (the reader would drop it)
+		f << t << "\n";
+	}
 	return f.good();
 }
 
@@ -679,7 +683,7 @@ int appendToPlaylist(const std::string& path, const std::vector<std::string>& tr
 	std::set<std::string> have;
 	for (const std::string& p : loadPlaylist(path)) have.insert(p);
 	std::vector<std::string> add;
-	for (const std::string& t : tracks) if (have.insert(t).second) add.push_back(t);
+	for (const std::string& t : tracks) if (!radio::isRadioPath(t) && have.insert(t).second) add.push_back(t);
 	if (add.empty()) return 0;
 	bool needNewline = false; // a hand-made file might not end with a line break
 	{

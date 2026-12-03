@@ -64,6 +64,8 @@ Hold ZR + Right Stick X: Cycle material (Metallic/Chrome/Neon/Matte)
 #include "remote.h"
 #include "updatecheck.h"
 #include "exitguard.h"
+#include "radio.h"
+#include "radiolist.h"
 #include "shadermerge.h"
 #include "rendersize.h"
 #include "smbprobe.h"
@@ -1535,6 +1537,8 @@ static void saveVisualState(const std::vector<std::string>& shaderFiles, int cur
 	player::setConfigInt("last_scroller", g_scrollerEnabled ? 1 : 0); // saves config.ini too
 }
 
+static void radioLog(const char* line) { smbnet::trace("radio: %s", line); }
+
 int main(int argc, char* argv[]) {
 	// An update that was downloaded but could not be installed when the app last closed (it closed in an unexpected way) is installed
 	// now, before romfsInit(): nothing has the .nro open yet. When it worked, the new version is started and this one ends at once.
@@ -1730,6 +1734,8 @@ int main(int argc, char* argv[]) {
 	scrobble::init();                              // sends the plays to ListenBrainz (see scrobble.h)
 	lastfm::init();                                // ... and to Last.fm (see lastfm.h)
 	remote::init();                                // the phone remote, when it is switched on (see remote.h)
+	radio::setLogger(radioLog);                    // internet radio (see radio.h): its log lines go to smb.log
+	radiolist::init();                             // ... and the list of stations (radio.txt)
 	library::init("sdmc:/switch/shaderfun/library.idx");
 	library::startScan(player::musicFolder()); // indexes the music folder in the background (cached after the first run)
 	bool plReady = false;
@@ -1820,6 +1826,7 @@ int main(int argc, char* argv[]) {
 
 		smbscan::poll(); // shows a message when the SMB scan has finished
 		usbscan::poll(); // ... and the USB drive scan
+		radiolist::poll(); // the station list, when radio.txt was edited from outside
 		smbprobe::poll(); // is the network share reachable? (checked in the background)
 		scrobble::poll(); // plays that wait to be sent to ListenBrainz
 		lastfm::poll();   // ... and to Last.fm
@@ -2383,6 +2390,7 @@ int main(int argc, char* argv[]) {
 	updatecheck::exitNote("db::shutdown");
 	db::shutdown();        // (after the network thread has stopped, which may still hand over rows)
 	lrclib::shutdown();    // same for the online lyrics lookup
+	radio::shutdown();     // internet radio: the station stops, and its thread is waited for a moment (before the network goes)
 	updatecheck::exitNote("updatecheck::shutdown");
 	updatecheck::shutdown(); // ... and the update check
 	updatecheck::exitNote("usbdrive::stop");

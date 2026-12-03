@@ -1,3 +1,5 @@
+#include "radio.h"
+#include "radiolist.h"
 #include "exitguard.h"
 #include "remote.h"
 #include "remote_page.h"
@@ -203,6 +205,7 @@ std::string buildState() {
 	s += std::string(",\"paused\":") + (player::isPaused() ? "true" : "false");
 	s += std::string(",\"loading\":") + (player::isLoading() ? "true" : "false");
 	s += std::string(",\"canSeek\":") + (player::canSeek() ? "true" : "false");
+	s += std::string(",\"radio\":") + (player::isRadio() ? "true" : "false"); // an internet station is playing: no length, no heart
 	s += ",\"title\":" + jstr(player::hasTracks() ? player::title() : std::string());
 	s += ",\"sub\":" + jstr(player::hasTracks() ? player::subtitle() : std::string());
 	char buf[96];
@@ -230,9 +233,22 @@ std::string buildQueue() {
 			const library::Track& tr = h.snap->tracks[(size_t)h.track];
 			t = library::displayTitle(tr); a = tr.artist; l = library::albumDisplayName(tr);
 		}
+		else if (radio::isRadioPath(order[i])) { t = radiolist::nameFor(radio::urlOf(order[i])); a = "Internet radio"; }
 		else t = baseTitle(order[i]);
 		if (i) s += ",";
 		s += "{\"i\":" + std::to_string(i) + ",\"h\":\"" + pathTag(order[i]) + "\",\"t\":" + jstr(t) + ",\"a\":" + jstr(a) + ",\"l\":" + jstr(l) + "}";
+	}
+	return s + "]}";
+}
+
+// the stations (radio.txt), and which one is playing
+std::string buildRadio() {
+	const std::vector<radiostations::Station>& list = radiolist::stations();
+	const std::string playing = player::isRadio() ? player::currentSourcePath() : std::string();
+	std::string s = "{\"v\":" + std::to_string((unsigned)radiolist::version()) + ",\"items\":[";
+	for (size_t i = 0; i < list.size(); i++) {
+		if (i) s += ",";
+		s += "{\"i\":" + std::to_string(i) + ",\"n\":" + jstr(list[i].name) + ",\"u\":" + jstr(list[i].url) + ",\"p\":" + (radio::pathFor(list[i].url) == playing ? "true" : "false") + "}";
 	}
 	return s + "]}";
 }
@@ -278,11 +294,13 @@ std::string cleanPlaylistName(const std::string& in) {
 // The whole queue as a playlist in the playlists folder (like "Save the queue as a playlist" on the Switch).
 std::string saveQueueAsPlaylist(const std::string& wanted) {
 	std::vector<std::string> q;
+	int stationsLeftOut = 0;
 	for (const std::string& p : player::playOrderPaths()) { // the order the queue page shows (and the one you arranged with the arrows)
+		if (radio::isRadioPath(p)) { stationsLeftOut++; continue; } // (a playlist cannot hold an internet station)
 		if (usbdrive::isUsbPath(p)) { const std::string st = usbdrive::stablePath(p); if (!st.empty()) q.push_back(st); }   // (a USB song is saved by its drive id)
 		else q.push_back(p);
 	}
-	if (q.empty()) return okJson(false, "\"problem\":\"The queue is empty\"");
+	if (q.empty()) return okJson(false, stationsLeftOut > 0 ? "\"problem\":\"Internet radio stations cannot be saved in a playlist\"" : "\"problem\":\"The queue is empty\"");
 	std::string name = cleanPlaylistName(wanted);
 	if (name.empty()) {
 		char stamp[48];
@@ -321,6 +339,7 @@ std::string runCommand(const std::map<std::string, std::string>& f) {
 	if (c == "mode") { player::cycleMode(); return okJson(true); }
 	if (c == "qsave") return saveQueueAsPlaylist(get(f, "name"));
 	if (c == "love") { // a heart on Last.fm for the song that is playing
+		if (player::isRadio()) return okJson(false, "\"problem\":\"An internet radio station cannot be loved on Last.fm\"");
 		const std::string forSong = get(f, "tc"); // the song the tags panel was opened for: not another one that plays now
 		if (!forSong.empty() && (unsigned)strtoul(forSong.c_str(), nullptr, 10) != (unsigned)player::trackChangeCounter()) return okJson(false, "\"problem\":\"The song has changed: open its details again\"");
 		std::string t, a, al;
@@ -332,6 +351,28 @@ std::string runCommand(const std::map<std::string, std::string>& f) {
 	if (c == "qjump") { g_queueChanges++; return okJson(player::playOrderIndex((int)num)); }
 	if (c == "qremove") { g_queueChanges++; return okJson(player::queueRemove((int)num)); }
 	if (c == "qnext") { g_queueChanges++; return okJson(player::queuePlayNext((int)num)); }
+	if (c == "radioplay") { // v = the station's number: it plays, with all the stations in the queue (next / previous move between them)
+		const std::vector<radiostations::Station>& list = radiolist::stations();
+		const int i = atoi(v.c_str());
+		if (i < 0 || i >= (int)list.size() || list[(size_t)i].url != get(f, "u")) return okJson(false, "\"problem\":\"The list has changed: it was refreshed\"");
+		std::vector<std::string> paths;
+		for (const radiostations::Station& st : list) paths.push_back(radio::pathFor(st.url));
+		g_queueChanges++;
+		return okJson(player::playTracks(paths, i));
+	}
+	if (c == "radioadd") { // name, url (what was typed on the phone)
+		std::string err;
+		if (!radiolist::add(get(f, "name"), get(f, "url"), err)) return okJson(false, "\"problem\":" + jstr(err));
+		return okJson(true);
+	}
+	if (c == "radioremove" || c == "radiorename") { // v = its number, u = its address (the list may have changed since the page asked)
+		const std::vector<radiostations::Station>& list = radiolist::stations();
+		const int i = atoi(v.c_str());
+		if (i < 0 || i >= (int)list.size() || list[(size_t)i].url != get(f, "u")) return okJson(false, "\"problem\":\"The list has changed: it was refreshed\"");
+		std::string err;
+		if (c == "radiorename") { if (!radiolist::rename(i, get(f, "name"), err)) return okJson(false, "\"problem\":" + jstr(err)); return okJson(true); }
+		return okJson(radiolist::remove(i), "\"problem\":\"\"");
+	}
 	if (c == "qmove") { // the arrows on the queue page: v = where the song is now, to = where it should go, h = its fingerprint
 		const int from = atoi(v.c_str()), to = atoi(get(f, "to").c_str());
 		const std::vector<std::string> order = player::playOrderPaths();
@@ -487,6 +528,55 @@ bool readWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t ma
 	const bool ok = fread(out.data(), 1, out.size(), f) == out.size();
 	fclose(f);
 	return ok;
+}
+
+// ------------------------------------------------------------------ SD page override
+// Lets you iterate on the remote page's layout without recompiling: if these files exist under
+// sdmc:/switch/shaderfun/remote/ they are served instead of the embedded page. A whitelist maps
+// the request path to a fixed file name, so the request can never reach anything else on the card.
+struct SdPage {
+	const char* url;
+	const char* file;
+	const char* mime;
+};
+const SdPage SD_PAGE[] = {
+	{ "/",           "index.html", "text/html; charset=utf-8" },
+	{ "/index.html", "index.html", "text/html; charset=utf-8" },
+	{ "/app.css",    "app.css",    "text/css; charset=utf-8" },
+	{ "/app.js",     "app.js",     "text/javascript; charset=utf-8" },
+	{ "/favicon.ico","favicon.ico","image/x-icon" },
+};
+const char* SD_PAGE_DIR = "sdmc:/switch/shaderfun/remote/";
+const size_t SD_PAGE_MAX = 2 * 1024 * 1024;
+
+struct SdCached { long mtime; long size; std::string body; std::string mime; };
+SDL_mutex* g_sdMu = nullptr;
+std::map<std::string, SdCached> g_sdCache;   // url -> file
+
+// Reads a page file from the SD card, cached until its mtime or size changes (so you can edit on
+// the PC and just hit reload). false = not present / not usable.
+bool readSdPage(const std::string& url, std::string& body, std::string& mime) {
+	for (const SdPage& p : SD_PAGE) {
+		if (url != p.url) continue;
+		const std::string full = std::string(SD_PAGE_DIR) + p.file;
+		struct stat st;
+		if (stat(full.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || (size_t)st.st_size > SD_PAGE_MAX) return false;
+		SDL_LockMutex(g_sdMu);
+		SdCached& c = g_sdCache[url];
+		if (c.body.empty() || c.mtime != (long)st.st_mtime || c.size != (long)st.st_size) {
+			std::vector<uint8_t> raw;
+			if (!readWholeFile(full, raw, SD_PAGE_MAX)) { SDL_UnlockMutex(g_sdMu); return false; }
+			c.body.assign((const char*)raw.data(), raw.size());
+			c.mime = p.mime;
+			c.mtime = (long)st.st_mtime;
+			c.size = (long)st.st_size;
+		}
+		body = c.body;
+		mime = c.mime;
+		SDL_UnlockMutex(g_sdMu);
+		return true;
+	}
+	return false;
 }
 
 // The picture a song's tags hold (taken out of t, so it is not kept twice); false = none, or not a picture we can use.
@@ -686,7 +776,13 @@ void handleClient(int fd) {
 
 	if (method != "GET" && method != "POST") { respond(fd, 405, "text/plain", "Method not allowed"); return; }
 
-	if (path == "/" || path == "/index.html") { respond(fd, 200, "text/html; charset=utf-8", remote_page::html()); return; }
+	// The page itself: SD override first (for experimenting with the layout), embedded page otherwise.
+	{
+		std::string sdBody, sdMime;
+			if (readSdPage(path, sdBody, sdMime)) { respond(fd, 200, sdMime.c_str(), sdBody, "no-cache"); return; }
+	}
+	if (path == "/" || path == "/index.html") { respond(fd, 200, "text/html; charset=utf-8", remote_page::html()); return; }	
+	
 	if (path == "/api/state") {
 		SDL_LockMutex(g_mu);
 		const std::string s = g_stateJson;
@@ -727,6 +823,10 @@ void handleClient(int fd) {
 	if (path == "/api/recent") { respondJson(fd, recentJson()); return; }
 	if (path == "/api/queue") {
 		if (runOnMain([] { return buildQueue(); }, out)) respondJson(fd, out); else respond(fd, 503, "text/plain", "Busy");
+		return;
+	}
+	if (path == "/api/radio") {
+		if (runOnMain([] { return buildRadio(); }, out)) respondJson(fd, out); else respond(fd, 503, "text/plain", "Busy");
 		return;
 	}
 	if (path == "/api/history") {
@@ -879,6 +979,8 @@ void startServer() {
 	if (g_thread) return;
 	if (!g_mu) { g_mu = SDL_CreateMutex(); g_cv = SDL_CreateCond(); }
 	if (!g_artMu) g_artMu = SDL_CreateMutex();
+	if (!g_sdMu) g_sdMu = SDL_CreateMutex();
+	mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
 	g_stop = false;
 	setAddress("", "starting");
 	g_thread = SDL_CreateThread(threadMain, "remote", (void*)(intptr_t)port());
@@ -910,6 +1012,8 @@ int port() {
 void init() {
 	if (!g_mu) { g_mu = SDL_CreateMutex(); g_cv = SDL_CreateCond(); }
 	if (!g_artMu) g_artMu = SDL_CreateMutex();
+	if (!g_sdMu) g_sdMu = SDL_CreateMutex();
+	mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
 	if (enabled()) startServer();
 }
 

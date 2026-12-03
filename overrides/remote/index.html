@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0f14">
+<title>ShaderFun Remote</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="theme-day">
+
+<div id="off">Cannot reach the Switch. Is ShaderFun running and on Wi-Fi?</div>
+
+<header id="top">
+  <div class="brand"><span class="pulse"></span>ShaderFun</div>
+  <div class="top-actions">
+    <span id="netpill" class="pill">connecting…</span>
+    <button id="themeBtn" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
+      <span id="themeIcon">&#9788;</span>
+    </button>
+  </div>
+</header>
+
+<!-- ===== now playing panel ===== -->
+<section id="now" aria-label="Now playing">
+  <button id="nowOpen" class="now-main">
+    <div id="nowArt" class="art noart"><img id="nowImg" alt=""><span>&#9835;</span></div>
+    <div class="now-tx">
+      <div id="nowTitle">Nothing playing</div>
+      <div id="nowSub">&nbsp;</div>
+    </div>
+    <span id="nowToggle" class="now-btn" aria-hidden="true">&#9654;</span>
+  </button>
+  <div class="now-bar">
+    <span id="nowPos">0:00</span>
+    <input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Seek">
+    <span id="nowDur">0:00</span>
+  </div>
+  <div class="now-ctl">
+    <button id="prev" class="round" title="Previous">&#9198;</button>
+    <button id="pp" class="round primary" title="Play / pause">&#9654;</button>
+    <button id="next" class="round" title="Next">&#9197;</button>
+    <button id="mode" class="round" title="Play mode"></button>
+    <button id="love" class="round heart" title="Love on Last.fm">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+    </button>
+  </div>
+  <div class="vol">
+    <span>&#128266;</span>
+    <input type="range" id="vol" min="0" max="128" step="1" value="64" aria-label="Volume">
+    <span id="volv">64</span>
+  </div>
+</section>
+
+<!-- ===== tabs (segmented) ===== -->
+<nav id="tabs" role="tablist"></nav>
+
+<!-- ===== content ===== -->
+<main id="view" role="tabpanel"></main>
+
+<!-- ===== full-screen now playing sheet ===== -->
+<div id="sheet" aria-hidden="true">
+  <div class="sheet-grab"></div>
+  <button id="sheetClose" class="icon-btn sheet-close" aria-label="Close">&#10005;</button>
+  <div class="sheet-in">
+    <div id="sheetArt" class="art noart"><img id="sheetImg" alt=""><span>&#9835;</span></div>
+    <div class="sheet-meta">
+      <div id="sheetTitle">Nothing playing</div>
+      <div id="sheetSub">&nbsp;</div>
+    </div>
+    <div class="now-bar">
+      <span id="st0">0:00</span>
+      <input type="range" id="sseek" min="0" max="1" step="1" value="0" aria-label="Seek">
+      <span id="st1">0:00</span>
+    </div>
+    <div class="now-ctl">
+      <button id="smode" class="round" title="Play mode"></button>
+      <button id="sprev" class="round" title="Previous">&#9198;</button>
+      <button id="spp" class="round primary" title="Play / pause">&#9654;</button>
+      <button id="snext" class="round" title="Next">&#9197;</button>
+      <button id="slove" class="round heart" title="Love on Last.fm">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+      </button>
+    </div>
+    <div class="vol">
+      <span>&#128266;</span>
+      <input type="range" id="svol" min="0" max="128" step="1" value="64" aria-label="Volume">
+      <span id="svolv">64</span>
+    </div>
+    <button class="btn wide" id="sheetInfo">Song details &amp; tags</button>
+  </div>
+</div>
+
+<!-- ===== details overlay ===== -->
+<div id="big" aria-hidden="true">
+  <button id="bigx" class="icon-btn sheet-close" aria-label="Close">&#10005;</button>
+  <div id="bigin">
+    <img id="bigimg" alt=""><div id="bigph">&#9835;</div>
+    <div id="bigtxt"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

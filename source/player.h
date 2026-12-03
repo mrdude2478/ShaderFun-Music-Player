@@ -76,6 +76,7 @@ std::vector<std::string> tracksInFolder(const std::string& dir); // every music 
 // If nothing is queued yet they simply start playing. Returns how many tracks were added.
 int enqueue(const std::vector<std::string>& tracks, bool playNext);
 std::string playProblem();  // why the last playTracks() / enqueue() left songs out or failed ("" = nothing special), for example a USB drive that is not plugged in
+void refreshRadioQueue();   // CHANGED: rebuild the radio:// entries of the queue from radiolist::stations() when the station list changes
 
 // ---- transport
 void play();                 // start/resume (starts the current queue entry if stopped)
@@ -107,7 +108,9 @@ std::string currentSourcePath();   // the path the song was queued with: for a n
 std::string title();         // tag title or file name
 std::string subtitle();      // artist (- album) or the folder name
 std::string nowPlayingText();// "Artist - Title" for the scroller
-bool isLoading();            // a network song is being downloaded before it can play
+bool isLoading();
+bool isRadio();                    // the current queue entry is an internet radio station (a radio:// path; see radio.h)
+            // a network song is being downloaded before it can play
 float loadProgress();        // 0..1 while isLoading(), -1 if unknown
 uint32_t trackChangeCounter(); // increases whenever a different track starts
 

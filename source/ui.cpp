@@ -24,6 +24,8 @@
 #include "remote.h"     // the phone remote (Settings)
 #include "updatecheck.h" // "Check for updates" (Settings)
 #include "qrdisplay.h"   // the QR code of the web remote (Settings)
+#include "radio.h"       // internet radio (a station is a radio:// queue entry)
+#include "radiolist.h"   // the list of stations
 #include "recent.h"     // the newest songs of the library (main menu + Settings)
 
 #include <SDL2/SDL.h>
@@ -706,11 +708,11 @@ const float EQ_TRACK_X0 = 190.0f, EQ_TRACK_X1 = 560.0f, EQ_VALUE_X = 575.0f; // 
 // ============================================================================ library
 enum RowKind {
 	R_UP, R_PLAYDIR, R_SETDIR, R_DIR, R_FILE,                                   // folder browser
-	R_BACK, R_PLAYALL, R_QUEUEALL, R_QUEUEDIR, R_TRACK, R_ALBUM, R_ARTIST, R_GENRE, R_PLAYLIST, R_SAVEQUEUE, R_DELPLAYLIST, R_NEWPLAYLIST, R_PICKPLAYLIST, R_RENAMEPLAYLIST, R_NETDIR, R_NETSETTINGS, R_NETFIELD, R_NETCONNECT, R_NETKEEP, R_NETSCAN, R_USBSCAN, R_USBLIB_DRIVE, R_USB_SEARCH, R_USB_ALBUMS, R_USB_ARTISTS, R_USB_GENRES, R_USB_ALL, R_USB_PLAYLISTS, R_USB_FORGET, R_QUEUE_ITEM, R_QUEUE_NOW, R_SONG_LOVE, R_QUEUE_LYRICS, R_SONG_ALBUM, R_SONG_ARTIST, R_SONG_FOLDER, R_SONG_SCAN, R_SONG_PLAYNEXT, R_SONG_REMOVE, R_QUEUE_SAVE, R_QUEUE_CLEAR, R_HIST_CLEAR, R_SMB_SEARCH, R_SMB_ALBUMS, R_SMB_ARTISTS, R_SMB_GENRES, R_SMB_ALL, R_SMB_PLAYLISTS, R_FTPSETTINGS, R_FTPFIELD, R_USBDRIVE, R_USBEJECT, R_SHADER, R_SEARCHAGAIN, // library views
+	R_BACK, R_PLAYALL, R_QUEUEALL, R_QUEUEDIR, R_TRACK, R_HOME_RADIO, R_RADIO_ADD, R_RADIO_STATION, R_RADIO_RENAME, R_RADIO_REMOVE, R_ALBUM, R_ARTIST, R_GENRE, R_PLAYLIST, R_SAVEQUEUE, R_DELPLAYLIST, R_NEWPLAYLIST, R_PICKPLAYLIST, R_RENAMEPLAYLIST, R_NETDIR, R_NETSETTINGS, R_NETFIELD, R_NETCONNECT, R_NETKEEP, R_NETSCAN, R_USBSCAN, R_USBLIB_DRIVE, R_USB_SEARCH, R_USB_ALBUMS, R_USB_ARTISTS, R_USB_GENRES, R_USB_ALL, R_USB_PLAYLISTS, R_USB_FORGET, R_QUEUE_ITEM, R_QUEUE_NOW, R_SONG_LOVE, R_QUEUE_LYRICS, R_SONG_ALBUM, R_SONG_ARTIST, R_SONG_FOLDER, R_SONG_SCAN, R_SONG_PLAYNEXT, R_SONG_REMOVE, R_QUEUE_SAVE, R_QUEUE_CLEAR, R_HIST_CLEAR, R_SMB_SEARCH, R_SMB_ALBUMS, R_SMB_ARTISTS, R_SMB_GENRES, R_SMB_ALL, R_SMB_PLAYLISTS, R_FTPSETTINGS, R_FTPFIELD, R_USBDRIVE, R_USBEJECT, R_SHADER, R_SEARCHAGAIN, // library views
 	R_HOME_FOLDERS, R_HOME_ALBUMS, R_HOME_ARTISTS, R_HOME_GENRES, R_HOME_PLAYLISTS, R_HOME_NETWORK, R_HOME_SMB, R_HOME_USBLIB, R_HOME_USB, R_HOME_RECENT, R_HOME_MOST, R_HOME_ALL, R_HOME_AUTO, R_HOME_RESCAN, R_HOME_RESUME, R_HOME_SLEEP, R_HOME_SLEEPACT, R_HOME_SHADERS, R_HOME_SHORDER, R_HOME_SHSCOPE, R_HOME_SEARCH, R_HOME_ONLINELYR, R_HOME_SETTINGS, R_HOME_SHTOAST, R_HOME_SHFADE, R_HOME_HUDTRACK, R_HOME_HIDENET, R_HOME_RSMODE, R_HOME_LOGPLAYS, R_HOME_DOCKRES, R_HOME_IDLE, R_HOME_IDLEBL, R_HOME_LBON, R_HOME_LBTOKEN, R_HOME_LBNOW, R_HOME_LBALL, R_HOME_RECENTADD, R_HOME_RECENTN, R_HOME_LFMON, R_HOME_LFMKEY, R_HOME_LFMSECRET, R_HOME_LFMLOGIN, R_HOME_LFMNOW, R_HOME_REMOTEON, R_HOME_REMOTEPORT, R_HOME_REMOTEQR, R_HOME_USBAUTO, R_HOME_UPDATECHK, R_HOME_UPDATEGET,
 	R_HOME_EQ, R_EQ_BYPASS, R_EQ_PRESET, R_EQ_BAND0, R_EQ_BAND1, R_EQ_BAND2, R_EQ_BAND3, R_EQ_BAND4, R_EQ_BAND5, R_EQ_BAND6, R_EQ_BAND7, R_EQ_BAND8, R_EQ_BAND9, R_SEPARATOR
 };
-enum PageKind { PG_FOLDERS, PG_HOME, PG_ALBUMS, PG_ARTISTS, PG_GENRES, PG_PLAYLISTS, PG_ALL, PG_ALBUM, PG_ARTIST, PG_GENRE, PG_PLAYLIST, PG_PICKLIST, PG_NETWORK, PG_SMBHOME, PG_USBLIBS, PG_USBHOME, PG_QUEUE, PG_SONGMENU, PG_HISTORY, PG_NETSETTINGS, PG_FTPSETTINGS, PG_USB, PG_SHADERS, PG_SEARCH, PG_SETTINGS, PG_EQUALIZER, PG_RECENT };
+enum PageKind { PG_FOLDERS, PG_HOME, PG_ALBUMS, PG_ARTISTS, PG_GENRES, PG_PLAYLISTS, PG_ALL, PG_ALBUM, PG_ARTIST, PG_GENRE, PG_PLAYLIST, PG_PICKLIST, PG_NETWORK, PG_SMBHOME, PG_USBLIBS, PG_USBHOME, PG_QUEUE, PG_SONGMENU, PG_HISTORY, PG_NETSETTINGS, PG_FTPSETTINGS, PG_USB, PG_SHADERS, PG_SEARCH, PG_SETTINGS, PG_EQUALIZER, PG_RECENT, PG_RADIO, PG_RADIOMENU };
 
 struct Row {
 	RowKind kind;
@@ -780,6 +782,7 @@ void ensureVisible(View& v) {
 
 void openQr(); // (below: the QR code of the web remote's address)
 void libQueueRow(int idx, bool playNext); // (below: adds a row's songs to the queue)
+void libOpenRadioFor(const std::string& path); // (below: the station page, with this station selected)
 
 void showToast(const std::string& t) {
 	g_toast = t;
@@ -982,7 +985,7 @@ View makeHome(int plCount) {
 	v.kind = PG_HOME;
 	v.title = "Library";
 	v.snap = alllib::snapshot();
-	v.builtVersion = library::version() + smblib::version() + usblib::version() + alllib::version() + history::version();
+	v.builtVersion = library::version() + smblib::version() + usblib::version() + alllib::version() + history::version() + radiolist::version();
 	v.builtDone = library::scanDone();
 	v.builtScanning = library::scanning();
 	v.plCount = plCount;
@@ -1009,6 +1012,11 @@ View makeHome(int plCount) {
 	if (!usblib::drives().empty()) v.rows.push_back({ R_HOME_USBLIB, "USB library", "", usbLibSummary() });
 	v.rows.push_back({ R_HOME_USB, "USB drive", "", usbSummary() });
 	
+	if (wifiConnected()) { // internet radio: hidden while there is no connection (the row comes back by itself when Wi-Fi does)
+		v.rows.push_back({ R_SEPARATOR, "Internet radio", "", "" });
+		v.rows.push_back({ R_HOME_RADIO, "Radio", "", radiolist::count() > 0 ? plural((size_t)radiolist::count(), "station", "stations") : std::string("add your first station") });
+	}
+
 	if (history::totalPlays() > 0) {
 		v.rows.push_back({ R_SEPARATOR, "History", "", "" });
 		v.rows.push_back({ R_HOME_RECENT, "Recently played", "", plural(history::recent().size(), "song", "songs") });
@@ -1016,6 +1024,46 @@ View makeHome(int plCount) {
 	}
 	v.rows.push_back({ R_SEPARATOR, "Settings", "", "" });
 	v.rows.push_back({ R_HOME_SETTINGS, "Settings", "", "sleep timer, lyrics, shaders..." });
+	return v;
+}
+
+// ---- internet radio: the list of stations, and the options of one of them
+View makeRadioView() {
+	View v;
+	v.kind = PG_RADIO;
+	v.title = "Internet radio";
+	v.builtVersion = radiolist::version();
+	const std::vector<radiostations::Station>& list = radiolist::stations();
+	v.subtitle = list.empty() ? std::string("No stations yet") : plural(list.size(), "station", "stations");
+	v.rows.push_back({ R_BACK, "Back", "", "" });
+	v.rows.push_back({ R_RADIO_ADD, "Add a station", "", "address and name" });
+	for (size_t i = 0; i < list.size(); i++) {
+		// the row's path is the radio:// path: that is what marks the station that is playing, as for a song
+		v.rows.push_back({ R_RADIO_STATION, list[i].name, radio::pathFor(list[i].url), radiostations::hostOf(list[i].url), (int)i });
+		v.trackPaths.push_back(radio::pathFor(list[i].url));
+	}
+	v.empty = list.empty();
+	v.emptyMsg = "No stations yet: add one above, in the web remote (Radio tab), or in radio.txt";
+	v.sel = list.empty() ? 1 : 2;
+	return v;
+}
+
+View makeRadioMenu(int idx) {
+	View v;
+	v.kind = PG_RADIOMENU;
+	v.builtVersion = radiolist::version();
+	const std::vector<radiostations::Station>& list = radiolist::stations();
+	if (idx < 0 || idx >= (int)list.size()) idx = 0;
+	if (!list.empty()) {
+		v.title = list[(size_t)idx].name;
+		v.subtitle = list[(size_t)idx].url;
+		v.trackPaths.push_back(radio::pathFor(list[(size_t)idx].url));
+	}
+	v.rows.push_back({ R_BACK, "Back", "", "" });
+	v.rows.push_back({ R_QUEUEALL, "Add to queue", "", "" });
+	v.rows.push_back({ R_RADIO_RENAME, "Rename", "", "", idx });
+	v.rows.push_back({ R_RADIO_REMOVE, "Remove from the list", "", "", idx });
+	v.sel = 1;
 	return v;
 }
 
@@ -1284,6 +1332,7 @@ View makeQueueView() {
 		auto f = index.find(key);
 		std::string label, sub;
 		if (f != index.end()) { label = library::displayTitle(*f->second); sub = f->second->artist.empty() ? f->second->albumArtist : f->second->artist; }
+		else if (radio::isRadioPath(order[i])) { label = radiolist::nameFor(radio::urlOf(order[i])); sub = "internet radio"; }
 		else label = player::baseName(order[i]);
 		const bool isNow = (int)i == now;
 		if (isNow) nowRow = (int)v.rows.size();
@@ -1440,6 +1489,7 @@ bool onSongMenuDirect() { return g_lib.open && g_lib.mode == M_MENU && g_lib.sta
 
 // opens the library on the song menu of a song (from the track info page)
 void libOpenSongMenu(const std::string& path) {
+	if (radio::isRadioPath(path)) { libOpenRadioFor(path); return; } // (a station has no album or artist: its page instead)
 	g_lib.open = true;
 	libShowMenu(); // the main menu below, so Back leads somewhere sensible
 	libPush(makeSongMenu(path));
@@ -1452,6 +1502,7 @@ bool openSongMenuFromRow() {
 	if (v.sel < 0 || v.sel >= (int)v.rows.size()) return false;
 	const Row r = v.rows[v.sel];
 	if (r.kind != R_QUEUE_ITEM && r.kind != R_QUEUE_NOW) return false;
+	if (radio::isRadioPath(r.path)) { libOpenRadioFor(r.path); return true; }
 	libPush(makeSongMenu(r.path, r.ref)); // r.ref = its position in the queue
 	return true;
 }
@@ -1509,7 +1560,7 @@ void libRefreshHome() {
 	if (g_lib.stack.empty()) return;
 	View& h = g_lib.stack[0];
 	const bool scan = library::scanning();
-	if (!h.dirty && h.builtVersion == library::version() + smblib::version() + usblib::version() + alllib::version() + history::version() && h.builtScanning == scan && (!scan || h.builtDone == library::scanDone())) return;
+	if (!h.dirty && h.builtVersion == library::version() + smblib::version() + usblib::version() + alllib::version() + history::version() + radiolist::version() && h.builtScanning == scan && (!scan || h.builtDone == library::scanDone())) return;
 	View nv = makeHome(h.plCount);
 	nv.sel = std::min(std::max(h.sel, 0), (int)nv.rows.size() - 1); // a row may have disappeared (sleep timer option)
 	nv.scroll = h.scroll;
@@ -1630,11 +1681,13 @@ std::string suggestPlaylistName() {
 
 void saveQueueAsPlaylist(bool wholeQueue = false) { // wholeQueue: every song in the queue (the queue page), not only the ones you picked
 	std::vector<std::string> q;
+	int stationsLeftOut = 0;
 	for (const std::string& p : wholeQueue ? player::queuePaths() : player::chosenQueuePaths()) { // not the tracks the player loaded by itself
+		if (radio::isRadioPath(p)) { stationsLeftOut++; continue; } // (a playlist cannot hold an internet station)
 		if (usbdrive::isUsbPath(p)) { const std::string st = usbdrive::stablePath(p); if (!st.empty()) q.push_back(st); } // (a USB song is saved by its drive id, not by the slot name)
 		else q.push_back(p);
 	}
-	if (q.empty()) { showToast("You haven't queued anything yet"); return; }
+	if (q.empty()) { showToast(stationsLeftOut > 0 ? "Internet radio stations cannot be saved in a playlist" : "You haven't queued anything yet"); return; }
 	mkdir("sdmc:/switch/shaderfun", 0777);
 	mkdir(library::playlistsDir().c_str(), 0777);
 	char stamp[48];
@@ -1648,7 +1701,7 @@ void saveQueueAsPlaylist(bool wholeQueue = false) { // wholeQueue: every song in
 	std::string name;
 	const std::string savePath = uniquePlaylistPath(wanted, name);
 	if (library::savePlaylist(savePath, q)) {
-		showToast("Saved playlist: " + name);
+		showToast("Saved playlist: " + name + (stationsLeftOut > 0 ? " (the internet stations were left out)" : ""));
 		if (!g_lib.stack.empty() && g_lib.stack.back().kind == PG_PLAYLISTS) g_lib.stack.back() = makePlaylistsView(g_lib.stack.back().network, g_lib.stack.back().driveId); // show it
 		libUpdatePlaylistCount();
 	}
@@ -2406,6 +2459,85 @@ void eqSetFromX(int band, float x) {
 
 void lyricsAskAgain(); // defined with the lyrics code below
 
+// ---- internet radio: what the station page does
+// builds the station page again (after the list changed), keeping the cursor
+void radioRefreshPage(int selectRow = -1) {
+	if (g_lib.stack.empty() || g_lib.stack.back().kind != PG_RADIO) return;
+	View& top = g_lib.stack.back();
+	const int sel = top.sel;
+	const float sc = top.scroll;
+	top = makeRadioView();
+	top.sel = selectRow >= 0 ? std::min(selectRow, (int)top.rows.size() - 1) : std::min(std::max(sel, 0), (int)top.rows.size() - 1);
+	top.scroll = sc;
+	ensureVisible(top);
+	top.scrollDisp = top.scroll;
+}
+
+void radioAddStation() {
+	std::string typed;
+	NameResult r = askText("Station address", "An MP3 stream, or a .pls / .m3u that names one", "http://", 250, false, typed);
+	if (r == NAME_UNAVAILABLE) { showToast("The keyboard could not be opened"); return; }
+	if (r == NAME_CANCELLED) return;
+	std::string url, why;
+	if (!radiostations::normalizeUrl(typed, url, why)) { showToast(why); return; }
+	if (radiostations::indexOfUrl(radiolist::stations(), url) >= 0) { showToast("That station is already in the list"); return; }
+	std::string name;
+	r = askText("Station name", "A name for the list (empty: the address)", "", (int)radiostations::MAX_NAME, false, name);
+	if (r == NAME_CANCELLED) { showToast("Cancelled - the station was not added"); return; }
+	if (r == NAME_UNAVAILABLE) name.clear();
+	std::string err;
+	if (!radiolist::add(name, url, err)) { showToast(err); return; }
+	radioRefreshPage(1 + radiolist::count()); // on the new station (the last row)
+	showToast("Added: " + radiolist::nameFor(url));
+}
+
+void radioRenameStation(int idx) {
+	const std::vector<radiostations::Station>& list = radiolist::stations();
+	if (idx < 0 || idx >= (int)list.size()) return;
+	std::string name;
+	const NameResult r = askText("Rename station", "Station name", list[(size_t)idx].name, (int)radiostations::MAX_NAME, false, name);
+	if (r == NAME_UNAVAILABLE) { showToast("The keyboard could not be opened"); return; }
+	if (r == NAME_CANCELLED) return;
+	std::string err;
+	if (!radiolist::rename(idx, name, err)) { showToast(err); return; }
+	const std::string now = radiolist::stations()[(size_t)idx].name;
+	cur().title = now; // (the options page)
+	cur().builtVersion = radiolist::version();
+	if (g_lib.stack.size() >= 2 && g_lib.stack[g_lib.stack.size() - 2].kind == PG_RADIO) { // and the list underneath
+		View& u = g_lib.stack[g_lib.stack.size() - 2];
+		const int sel = u.sel;
+		const float sc = u.scroll;
+		u = makeRadioView();
+		u.sel = std::min(std::max(sel, 0), (int)u.rows.size() - 1);
+		u.scroll = sc;
+		ensureVisible(u);
+		u.scrollDisp = u.scroll;
+	}
+	showToast("Renamed to: " + now);
+}
+
+void radioRemoveStation(int idx) {
+	const std::vector<radiostations::Station>& list = radiolist::stations();
+	if (idx < 0 || idx >= (int)list.size()) return;
+	const std::string name = list[(size_t)idx].name;
+	if (!radiolist::remove(idx)) { showToast("The list could not be saved (is the SD card write protected?)"); return; }
+	libBack(false); // from the options page to the list
+	radioRefreshPage();
+	showToast("Removed: " + name);
+}
+
+// X on the info panel or on a queue entry that is a station: the station page, on that station
+void libOpenRadioFor(const std::string& path) {
+	if (!g_lib.open || g_lib.stack.empty()) { g_lib.open = true; libShowMenu(); }
+	libPush(makeRadioView());
+	View& v = cur();
+	for (size_t i = 0; i < v.rows.size(); i++) {
+		if (v.rows[i].kind == R_RADIO_STATION && v.rows[i].path == path) { v.sel = (int)i; break; }
+	}
+	ensureVisible(v);
+	v.scrollDisp = v.scroll;
+}
+
 void libActivate(int idx) {
 	View& v = cur();
 	if (idx < 0 || idx >= (int)v.rows.size()) return;
@@ -2933,6 +3065,23 @@ void libActivate(int idx) {
 	case R_QUEUEALL: case R_QUEUEDIR:
 		libQueueRow(idx, false); // (the page stays open, so more can be added)
 		break;
+	case R_HOME_RADIO: libPush(makeRadioView()); break;
+	case R_RADIO_ADD: radioAddStation(); break;
+	case R_RADIO_STATION: // plays this station, with all the stations in the queue (next / previous move between them)
+		if (!wifiConnected()) { showToast("Wi-Fi is off: internet radio needs a connection"); break; }
+		if (player::playTracks(v.trackPaths, row.ref)) libClose();
+		break;
+	case R_RADIO_RENAME: radioRenameStation(row.ref); break;
+	case R_RADIO_REMOVE:
+		if (!v.confirmDelete) { // first press only asks
+			v.confirmDelete = true;
+			v.rows[idx].label = "Press A again to remove it";
+			showToast("Press A again to remove \"" + v.title + "\" from the list, or move away to cancel");
+			break;
+		}
+		v.confirmDelete = false;
+		radioRemoveStation(row.ref);
+		break;
 	case R_TRACK:
 		if (player::playTracks(v.trackPaths, row.ref)) libClose();
 		else showToast(player::playProblem().empty() ? std::string("Could not play that track") : player::playProblem());
@@ -2952,6 +3101,7 @@ bool rowTracks(const View& v, const Row& row, std::vector<std::string>& out, std
 	case R_TRACK: if (row.ref >= 0 && row.ref < (int)v.trackPaths.size()) out.push_back(v.trackPaths[row.ref]); break;
 	case R_PLAYALL: case R_QUEUEALL: out = v.trackPaths; name = v.title; break;
 	case R_QUEUEDIR: out = player::tracksInFolder(g_lib.dir); name = player::baseName(g_lib.dir); break;
+	case R_RADIO_STATION: out.push_back(row.path); break;
 	case R_ALBUM: case R_ARTIST: case R_GENRE: out = pathsOf(*v.snap, v.groups[row.ref].tracks); break;
 	case R_PLAYLIST: out = library::loadPlaylist(row.path); break;
 	default: return false;
@@ -2992,11 +3142,13 @@ void libAddToPlaylistPicker() {
 	}
 	if (paths.empty()) { showToast("Nothing to add there"); return; }
 	std::vector<std::string> keep; // songs picked in the folder browser of a USB drive are saved by their drive id
+	bool stationsOnly = false;
 	for (const std::string& p : paths) {
+		if (radio::isRadioPath(p)) { stationsOnly = true; continue; } // (a playlist cannot hold an internet station)
 		if (usbdrive::isUsbPath(p)) { const std::string st = usbdrive::stablePath(p); if (!st.empty()) keep.push_back(st); }
 		else keep.push_back(p);
 	}
-	if (keep.empty()) { showToast("Nothing to add there"); return; }
+	if (keep.empty()) { showToast(stationsOnly ? "Internet radio stations cannot be added to a playlist" : "Nothing to add there"); return; }
 	g_lib.pickReturn = g_lib.mode;
 	g_lib.pick = makePickPlaylistView(keep, name);
 	g_lib.mode = M_PICK;
@@ -3008,7 +3160,7 @@ void libAddToPlaylistPicker() {
 // ---- jump by letter (right stick left/right): previous / next first letter in the list
 char rowLetter(const Row& r) {
 	switch (r.kind) {
-	case R_DIR: case R_FILE: case R_TRACK: case R_ALBUM: case R_ARTIST: case R_GENRE: case R_PLAYLIST: case R_PICKPLAYLIST: case R_NETDIR: case R_SHADER: break;
+	case R_DIR: case R_FILE: case R_TRACK: case R_ALBUM: case R_ARTIST: case R_GENRE: case R_PLAYLIST: case R_PICKPLAYLIST: case R_NETDIR: case R_SHADER: case R_RADIO_STATION: break;
 	default: return 0; // Back / Play all / home rows etc. do not belong to a letter
 	}
 	if (r.label.empty()) return '#';
@@ -3073,6 +3225,9 @@ void libPlaySelected() {
 	case R_TRACK: case R_PLAYALL: case R_QUEUEALL: case R_QUEUEDIR:
 		libActivate(v.sel);
 		return;
+	case R_RADIO_STATION: // X = the menu of the item (as on a song of the queue): rename, remove, add to the queue
+		libPush(makeRadioMenu(row.ref));
+		return;
 	case R_SHADER: // show this shader now and keep it (main.cpp picks the request up)
 		g_shaderRequest = row.path;
 		g_shaderRequestPreview = false;
@@ -3136,6 +3291,7 @@ struct Info {
 	float slide = 0.0f;
 	std::string forPath;       // file the data below belongs to (for a network song: its copy in the cache folder)
 	std::string shownPath;     // the path to show for it: for a network song its smb:// address, not the cache copy
+	uint32_t radioStamp = 0;   // for a station: the title it was loaded for
 	tags::TrackTags t;
 	int coverW = 0, coverH = 0;
 } g_info;
@@ -3220,6 +3376,21 @@ void infoLoad() {
 	g_info.t = tags::TrackTags();
 	infoFreeCover();
 	if (g_info.forPath.empty()) return;
+	if (radio::isRadioPath(g_info.forPath)) { // a station: no file to read, so what the stream tells
+		const std::string url = radio::urlOf(g_info.forPath);
+		g_info.radioStamp = radio::titleCounter();
+		g_info.shownPath = url;
+		tags::TrackTags& t = g_info.t;
+		t.found = true;
+		t.title = radio::title().empty() ? player::title() : radio::title(); // the song that is on (the station name until the stream sends one)
+		t.album = radiolist::nameFor(url);
+		t.genre = "Internet radio";
+		t.format = radio::formatText().empty() ? std::string("MP3 stream") : radio::formatText();
+		t.tagType = "live stream";
+		t.bitrateKbps = radio::bitrateKbps();
+		t.channels = 2;
+		return;
+	}
 	tags::read(g_info.forPath, g_info.t, player::duration());
 	infoUploadCover(g_info.t.cover);
 	g_info.t.cover.clear();
@@ -3278,7 +3449,8 @@ void lyricsRefresh() {
 	g_lyr.linePos = 0.0f;
 	g_lyr.scroll = 0.0f;
 	g_lyr.onlineFor.clear();
-	if (!path.empty()) lyrics::load(path, g_lyr.data);
+	if (radio::isRadioPath(path)) g_lyr.onlineFor = path; // a radio station has no lyrics (and nothing to look up online)
+	else if (!path.empty()) lyrics::load(path, g_lyr.data);
 	if (g_lyr.data.found && !g_lyr.data.timed) g_lyr.wanted = false; // a page does not open by itself on the next song
 }
 
@@ -3686,6 +3858,11 @@ static Result updateMain(const Input& in) {
 			lastWifi = now;
 		}
 	}
+	if (g_lib.open && !g_lib.stack.empty()) { // the station page follows radio.txt when it is changed from outside (FTP, the web remote)
+		View& top = g_lib.stack.back();
+		if (top.kind == PG_RADIO && top.builtVersion != radiolist::version()) radioRefreshPage();
+		else if (top.kind == PG_RADIOMENU && top.builtVersion != radiolist::version()) { libBack(false); radioRefreshPage(); } // (the station it was about may be gone)
+	}
 	if (g_eqSaveDelay > 0.0f) { // the equalizer was changed: write config.ini once things have settled
 		g_eqSaveDelay -= dt;
 		if (g_eqSaveDelay <= 0.0f) { g_eqSaveDelay = 0.0f; player::setConfigString("eq_gains", g_eqGainsText, true); }
@@ -3862,7 +4039,7 @@ static Result updateMain(const Input& in) {
 		if (d & BTN_LS_DOWN) libJumpTo((int)cur().rows.size() - 1);
 		{ // a pending "delete playlist" confirmation is cancelled as soon as the selection leaves that row
 			View& cv = cur();
-			if (cv.confirmDelete && (cv.sel < 0 || cv.sel >= (int)cv.rows.size() || (cv.rows[cv.sel].kind != R_DELPLAYLIST && cv.rows[cv.sel].kind != R_USB_FORGET && cv.rows[cv.sel].kind != R_HIST_CLEAR && cv.rows[cv.sel].kind != R_QUEUE_CLEAR && cv.rows[cv.sel].kind != R_HOME_LBALL && cv.rows[cv.sel].kind != R_HOME_UPDATEGET))) {
+			if (cv.confirmDelete && (cv.sel < 0 || cv.sel >= (int)cv.rows.size() || (cv.rows[cv.sel].kind != R_DELPLAYLIST && cv.rows[cv.sel].kind != R_USB_FORGET && cv.rows[cv.sel].kind != R_HIST_CLEAR && cv.rows[cv.sel].kind != R_QUEUE_CLEAR && cv.rows[cv.sel].kind != R_HOME_LBALL && cv.rows[cv.sel].kind != R_HOME_UPDATEGET && cv.rows[cv.sel].kind != R_RADIO_REMOVE))) {
 				cv.confirmDelete = false;
 				for (Row& r : cv.rows) {
 					if (r.kind == R_DELPLAYLIST) r.label = "Delete this playlist";
@@ -4029,7 +4206,7 @@ static Result updateMain(const Input& in) {
 	if (fabsf(g_lib.slide - (g_lib.open ? 1.0f : 0.0f)) < 0.003f) g_lib.slide = g_lib.open ? 1.0f : 0.0f;
 	g_info.slide += ((g_info.open ? 1.0f : 0.0f) - g_info.slide) * fminf(1.0f, dt * 12.0f);
 	if (fabsf(g_info.slide - (g_info.open ? 1.0f : 0.0f)) < 0.003f) g_info.slide = g_info.open ? 1.0f : 0.0f;
-	if (g_info.open && player::currentPath() != g_info.forPath) infoLoad(); // another track started
+	if (g_info.open && (player::currentPath() != g_info.forPath || (player::isRadio() && radio::titleCounter() != g_info.radioStamp))) infoLoad(); // another track started (or a station sends another song title)
 	if (!g_info.open && g_info.slide == 0.0f && g_coverTex) infoFreeCover();  // panel is gone: release the cover
 	if (!(g_lib.open && g_touchOwned && g_touchMoved && g_touchTarget == T_LIST)) {
 		View& cv = cur();
@@ -4116,7 +4293,7 @@ void drawHud() {
 	if (frac > 0.0f) rrect(BAR_X0, BAR_Y - 4, fmaxf(8.0f, (BAR_X1 - BAR_X0) * frac), 8, 4, C_ACCENT);
 	if (has && (dur > 0.0 || playing)) circle(BAR_X0 + (BAR_X1 - BAR_X0) * frac, BAR_Y, dragging ? 13.0f : 9.0f, C_WHITE);
 	drawText(SZ_SMALL, BAR_X0 - 14, BAR_Y - g_fontH[SZ_SMALL] * 0.5f, fmtTime(pos), C_DIM, 0, RIGHT);
-	drawText(SZ_SMALL, BAR_X1 + 14, BAR_Y - g_fontH[SZ_SMALL] * 0.5f, dur > 0.0 ? fmtTime(dur) : "--:--", C_DIM);
+	drawText(SZ_SMALL, BAR_X1 + 14, BAR_Y - g_fontH[SZ_SMALL] * 0.5f, dur > 0.0 ? fmtTime(dur) : player::isRadio() ? "LIVE" : "--:--", dur > 0.0 || !player::isRadio() ? C_DIM : C_ACCENT);
 
 	// (i) chip: tap for track info (L3 on the controller)
 	circle(1198, 587, 15, withA(C_WHITE, 0.12f));
@@ -4269,6 +4446,10 @@ void drawLibrary() {
 		case R_SMB_PLAYLISTS: case R_USB_PLAYLISTS: ic = IC_PLAYLIST; iconCol = C_ACCENT; break;
 		case R_HOME_PLAYLISTS: case R_PLAYLIST: ic = IC_PLAYLIST; iconCol = C_ACCENT; break;
 		case R_HOME_NETWORK: case R_HOME_SMB: case R_HOME_USBLIB: case R_USBLIB_DRIVE: ic = IC_FOLDER; iconCol = C_ACCENT; break;
+		case R_HOME_RADIO: ic = IC_VIZ; iconCol = C_ACCENT; break;
+		case R_RADIO_STATION: ic = IC_PLAY; iconCol = C_ACCENT; break;
+		case R_RADIO_ADD: case R_RADIO_RENAME: ic = IC_PLAYLIST; iconCol = C_ACCENT; break;
+		case R_RADIO_REMOVE: ic = IC_PLAYLIST; iconCol = C_DIM; break;
 		case R_NETDIR: ic = IC_FOLDER; iconCol = folderYellow; break;
 		case R_NETSETTINGS: ic = IC_VIZ; iconCol = C_ACCENT; break;
 		case R_NETFIELD: ic = IC_VIZ; iconCol = C_DIM; break;
@@ -4565,7 +4746,7 @@ void drawInfo() {
 	{
 		const double dur = player::duration();
 		const bool active = (g_info.forPath == player::currentPath()) && (player::isPlaying() || player::isPaused());
-		std::string len = dur > 0.0 ? fmtTime(dur) : "--:--";
+		std::string len = dur > 0.0 ? fmtTime(dur) : player::isRadio() ? "live" : "--:--";
 		if (active) len = fmtTime(player::position()) + " / " + len;
 		add(right, "Length", len);
 	}
@@ -4594,7 +4775,7 @@ void drawInfo() {
 	const Color bar = { 0.015f, 0.025f, 0.05f, 0.97f };
 	rrect(px + 2, g_h - 56.0f, INFO_W - 2, 56, 0, bar);
 	struct Hint { const char* key; const char* label; };
-	const Hint hints[] = { {"L3", "Close"}, {"A", "Play/Pause"}, {"ZL / ZR", "Previous / Next"} };
+	const Hint hints[] = { {"L3 / B", "Close"}, {"A", "Play/Pause"}, {"ZL / ZR", "Previous / Next"} };
 	float fx = px + 36;
 	const float fy = g_h - 56.0f + (56.0f - g_fontH[SZ_SMALL]) * 0.5f;
 	for (const Hint& hnt : hints) {

@@ -1,3 +1,5 @@
+#include "radio.h"
+#include "radiolist.h"
 #include "queuemove.h"
 #include "player.h"
 #include "smbnet.h"
@@ -30,6 +32,9 @@ const int MAX_DEPTH = 16;
 enum State { STOPPED, PLAYING, PAUSED };
 
 Mix_Music* g_music = nullptr;
+bool g_radio = false;                // the entry that is loaded is an internet radio station (there is no Mix_Music for it: radio.cpp plays it)
+std::string g_radioName, g_radioTitle, g_radioNote; // what the screen shows: the station, the song it sends, and a note ("Connecting...")
+uint32_t g_radioTitleStamp = 0;      // radio::titleCounter() when g_radioTitle was read
 State g_state = STOPPED;
 
 std::vector<std::string> g_queue;  // tracks in "natural" order
@@ -243,6 +248,8 @@ bool readQueueFile(std::vector<std::string>& tracks, std::vector<char>& chosen) 
 }
 
 void freeMusic() {
+	radio::stop();   // (a station that is playing; the audio hook is taken out)
+	g_radio = false;
 	if (g_streaming) smbnet::abortStreams(); // do not wait for data that is not wanted any more
 	if (g_music) {
 		Mix_HaltMusic();
@@ -388,6 +395,73 @@ bool startFile(const std::string& path, const std::string& shown) {
 	return beginMusic(shown, false);
 }
 
+// ---- internet radio (radio.cpp). A station is a queue entry "radio://<address>": no file, no length. This is only the part that
+// keeps the player's own state (playing / paused / stopped, the title shown) in step with it.
+std::string radioNameNow() { // the name of the station that is the current entry
+	const int qi = currentQueueIndex();
+	if (qi < 0) return std::string();
+	if (g_radio && !g_radioName.empty()) return g_radioName;
+	return radiolist::nameFor(radio::urlOf(g_queue[qi]));
+}
+
+bool startRadio(const std::string& path) {
+	const std::string url = radio::urlOf(path);
+	g_radioName = radiolist::nameFor(url);
+	g_radioTitle.clear();
+	g_radioTitleStamp = 0;
+	g_radioNote = "Connecting...";
+	g_title.clear();
+	g_artist.clear();
+	g_album.clear();
+	g_duration = 0.0;
+	g_radio = true; // (also when it fails to start: the screen then says why)
+	if (!radio::start(url)) {
+		g_radioNote = radio::error();
+		printf("Radio: could not start %s: %s\n", url.c_str(), g_radioNote.c_str());
+		g_radio = false;
+		return false;
+	}
+	g_state = PLAYING;
+	g_basePos = 0.0;
+	g_baseTick = SDL_GetTicks();
+	g_changeCounter++;
+	printf("Now playing: %s (internet radio)\n", path.c_str());
+	smbnet::trace("playing radio station %s (%s)", g_radioName.c_str(), url.c_str());
+	return true;
+}
+
+// every frame while a station is the current entry
+void radioRefresh() {
+	radio::poll();
+	if (g_state != PLAYING) return;
+	const radio::State st = radio::state();
+	if (st == radio::FAILED) { // it gave up: the screen says why, and play tries again
+		g_radioNote = radio::error();
+		printf("Radio: %s\n", g_radioNote.c_str());
+		smbnet::trace("radio station failed: %s", g_radioNote.c_str());
+		radio::stop(); // (error() keeps the reason)
+		g_radio = false; // CHANGED: a station that gave up is not "the radio player" any more, so play() takes the generic STOPPED path (which retries)
+		g_state = STOPPED;
+		g_changeCounter++;
+		return;
+	}
+	const int qi = currentQueueIndex();
+	const std::string own = radio::stationName();
+	if (!own.empty() && qi >= 0 && radiostations::indexOfUrl(radiolist::stations(), radio::urlOf(g_queue[qi])) < 0) g_radioName = own; // not in the list: the name it gives itself
+	const uint32_t stamp = radio::titleCounter();
+	if (stamp != g_radioTitleStamp) { // a new song on the station: handled like a new track (the player shows itself, the scroller changes)
+		g_radioTitleStamp = stamp;
+		g_radioTitle = radio::title();
+		g_changeCounter++;
+	}
+	switch (st) {
+	case radio::CONNECTING: g_radioNote = "Connecting..."; break;
+	case radio::BUFFERING: g_radioNote = "Buffering..."; break;
+	case radio::RECONNECTING: g_radioNote = "Reconnecting..."; break;
+	default: g_radioNote.clear(); break;
+	}
+}
+
 // Loads the current queue entry. autoplay=false is not needed: selecting never loads.
 // A network song that is not on the SD card yet is requested; update() starts it when it has arrived.
 bool loadCurrent() {
@@ -399,6 +473,8 @@ bool loadCurrent() {
 	const int qi = currentQueueIndex();
 	if (qi < 0) return false;
 	const std::string path = g_queue[qi];
+
+	if (radio::isRadioPath(path)) return startRadio(path);
 
 	if (smbnet::isRemote(path)) {
 		std::string local;
@@ -474,6 +550,9 @@ void pollRemoteLoad() {
 // Try the current entry; on failure skip forward (bounded) so one bad file doesn't stop playback.
 bool loadCurrentOrSkip() {
 	const int n = (int)g_order.size();
+	if (n <= 0) { g_state = STOPPED; return false; }
+	if (g_pos < 0) g_pos = 0;
+	if (g_pos >= n) g_pos = 0;
 	for (int tries = 0; tries < n; tries++) {
 		if (loadCurrent()) return true;
 		if (g_pos + 1 >= n) break;
@@ -667,7 +746,8 @@ void shutdown() {
 }
 
 void update() {
-	if (g_loading) pollRemoteLoad();
+	if (g_radio) radioRefresh(); // (a station never ends: SDL_mixer has no music for it, so "not playing" does not mean "finished")
+	else if (g_loading) pollRemoteLoad();
 	else if (g_state == PLAYING && !Mix_PlayingMusic()) onTrackEnded();
 
 	// sleep timer: fade out over the last SLEEP_FADE_MS, then pause
@@ -820,6 +900,23 @@ bool playTracks(const std::vector<std::string>& tracksIn, int startIndex) {
 	return loadCurrentOrSkip();
 }
 
+// CHANGED: called when the station list (radio.txt) changes, so the player's radio:// queue is no longer a snapshot of the
+// list from before the change. Only does anything when every queued entry is a radio station (a mixed queue is left alone),
+// and keeps the station that is playing current when it is still in the list.
+void refreshRadioQueue() {
+	if (g_queue.empty()) return;
+	for (const std::string& p : g_queue) if (!radio::isRadioPath(p)) return;
+	std::vector<std::string> paths;
+	paths.reserve(radiolist::stations().size());
+	for (const radiostations::Station& st : radiolist::stations()) paths.push_back(radio::pathFor(st.url));
+	if (paths.empty()) return;
+	int start = 0;
+	const std::string cur = currentSourcePath();
+	for (size_t i = 0; i < paths.size(); i++) if (paths[i] == cur) { start = (int)i; break; }
+	if (paths == g_queue && start == g_pos) return; // nothing changed: do not touch the playing session
+	setQueue(paths, start);
+}
+
 std::vector<std::string> queuePaths() { return g_queue; }
 
 std::vector<std::string> playOrderPaths() {
@@ -951,6 +1048,8 @@ void queueClear() {
 // ================================================================== transport
 void play() {
 	if (g_order.empty() || g_loading) return;
+	if (g_radio && g_state == STOPPED) { loadCurrentOrSkip(); return; } // CHANGED: a station that stopped (failed) is tried again, like a paused one
+	if (g_state == PAUSED && g_radio) { loadCurrentOrSkip(); return; } // a paused station was disconnected: it connects again
 	if (g_state == PAUSED) {
 		Mix_ResumeMusic();
 		g_baseTick = SDL_GetTicks();
@@ -963,6 +1062,12 @@ void play() {
 
 void pause() {
 	if (g_state != PLAYING) return;
+	if (g_radio) { // pausing a live station = hanging up (no use buffering something that cannot be caught up with)
+		radio::stop();
+		g_basePos = 0.0;
+		g_state = PAUSED;
+		return;
+	}
 	g_basePos = position();
 	Mix_PauseMusic();
 	g_state = PAUSED;
@@ -983,21 +1088,22 @@ void stop() {
 
 void next() {
 	if (g_order.empty()) return;
-	if (!step(+1, true)) return;
+	if (!step(+1, true)) { loadCurrentOrSkip(); return; }  // at the end in MODE_ONCE: restart the current one
 	loadCurrentOrSkip();
 }
 
 void prev() {
 	if (g_order.empty()) return;
-	if (g_state != STOPPED && position() > SEEK_STEP_RESTART_THRESHOLD) {
-		loadCurrentOrSkip(); // restart this track
+	if (!g_radio && g_state != STOPPED && position() > SEEK_STEP_RESTART_THRESHOLD) {
+		loadCurrentOrSkip();
 		return;
 	}
-	step(-1, g_mode != MODE_ONCE);
+	step(-1, g_mode != MODE_ONCE);   // at position 0 in MODE_ONCE this does nothing; loadCurrentOrSkip restarts the same track
 	loadCurrentOrSkip();
 }
 
 bool canSeek() {
+	if (g_radio) return false;
 	const int qi = currentQueueIndex();
 	if (g_streaming && !smbnet::streamComplete(g_streamPath)) return false; // part of the song has not arrived yet
 	return g_music && g_state != STOPPED && qi >= 0 && !isTrackerFormat(g_queue[qi]);
@@ -1054,6 +1160,7 @@ const char* modeName(PlayMode m) {
 }
 
 double position() {
+	if (g_radio) return g_state == PLAYING ? radio::elapsed() : 0.0; // time since it started playing
 	if (!g_music || g_state == STOPPED) return 0.0;
 #if SDL_MIXER_VERSION_ATLEAST(2, 6, 0)
 	double p = Mix_GetMusicPosition(g_music);
@@ -1064,7 +1171,7 @@ double position() {
 }
 
 double duration() { return g_duration; }
-int queueIndex() { return g_pos; }
+int queueIndex() { return (g_pos >= 0 && g_pos < (int)g_order.size()) ? g_pos : -1; }
 int queueSize() { return (int)g_queue.size(); }
 
 const std::string& currentPath() {
@@ -1079,9 +1186,14 @@ std::string currentSourcePath() {
 	return qi >= 0 ? g_queue[qi] : std::string();
 }
 bool isLoading() { return g_loading; }
+bool isRadio() {
+	const int qi = currentQueueIndex();
+	return qi >= 0 && radio::isRadioPath(g_queue[qi]);
+}
 float loadProgress() { return g_loading ? (g_loadStream ? smbnet::streamProgress(g_loadingPath) : smbnet::fetchProgress(g_loadingPath)) : -1.0f; }
 
 std::string title() {
+	if (isRadio()) return !g_radioTitle.empty() && g_radio ? g_radioTitle : radioNameNow(); // the song that is on, else the station
 	if (!g_title.empty()) return g_title;
 	const std::string& p = currentPath();
 	if (p.empty()) return "";
@@ -1089,6 +1201,12 @@ std::string title() {
 }
 
 std::string subtitle() {
+	if (isRadio()) {
+		std::string s = (!g_radioTitle.empty() && g_radio) ? radioNameNow() : std::string(); // the station (under the song title)
+		const std::string note = (g_radio && g_state == PAUSED) ? std::string("Paused") : (g_radio ? g_radioNote : std::string());
+		if (!note.empty()) s += (s.empty() ? "" : "  -  ") + note;
+		return s.empty() ? std::string("Internet radio") : s;
+	}
 	std::string s = g_artist;
 	if (!g_album.empty()) s += s.empty() ? g_album : "  -  " + g_album;
 	if (!s.empty()) return s;
@@ -1097,6 +1215,7 @@ std::string subtitle() {
 }
 
 std::string nowPlayingText() {
+	if (isRadio()) return (!g_radioTitle.empty() && g_radio) ? g_radioTitle + "  (" + radioNameNow() + ")" : radioNameNow();
 	std::string t = title();
 	if (t.empty()) return "";
 	if (!g_artist.empty()) return g_artist + " - " + t;

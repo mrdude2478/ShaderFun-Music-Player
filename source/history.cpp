@@ -1,3 +1,4 @@
+#include "radio.h"
 #include "history.h"
 #include "db.h"
 #include "library.h"
@@ -151,6 +152,7 @@ void update(float dt) {
 		g_logged = false;
 		g_nowSent = false;
 		g_path = player::currentSourcePath(); // (a network song: its smb:// path, not the copy in the cache folder)
+		if (radio::isRadioPath(g_path)) g_path.clear(); // an internet radio station is not a song: not logged, not scrobbled, not announced
 	}
 	if (player::isPlaying() && !player::isPaused()) g_listened += (dt > 0.5f ? 0.5f : dt);
 	if (!g_nowSent && g_listened >= 5.0 && !g_path.empty()) { // listened to for a few seconds: tell ListenBrainz what is playing now

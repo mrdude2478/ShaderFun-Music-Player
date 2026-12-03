@@ -1,0 +1,29 @@
+# ShaderFun internet radio stations. One per line:  Name | address
+# The address is a stream (MP3) or a playlist (.pls / .m3u) that names one. Lines starting with # are ignored.
+# More stations http://www.radiofeeds.co.uk/mp3.asp | https://www.webradiostreams.nl/ | https://streamurl.link/
+#
+1000 Country Hits | https://stream.laut.fm/1000countryhits.pls
+181.FM UK Top 40 | https://listen.181fm.com/181-uktop40_128k.mp3
+70s 80s Disco Funk | https://discofunk.streamingmedia.it/play
+80s80s DANCE | https://streams.80s80s.de/dance/mp3-192/
+BigFM EDM & PROGRESSIVE | https://stream.bigfm.de/edm/mp3-128/
+Capital (London) | https://icecast.thisisdax.com/CapitalMP3.m3u
+Chillstream | https://stream.laut.fm/chillstream.m3u
+Classic FM | https://media-ice.musicradio.com/ClassicFMCalmMP3.m3u
+ClassicalRadio Club (MRG.fm) | https://str3.openstream.co/1032
+Dance FM Live | https://broadcast.dancefmlive.com/radio/8000/radio.mp3
+Dance | https://stream.laut.fm/dance.pls
+Dance-united-fm | https://stream.laut.fm/dance-united-fm
+EDM | https://stream.laut.fm/edm.m3u
+Forth1 | http://www.radiofeeds.net/playlists/bauer.pls?station=forth1-mp3
+GB Music Radio | http://www.radiofeeds.net/playlists/arqiva.pls?mp=12400_c8dhoqubtai
+Goa Base | https://stream.laut.fm/goa-base.pls
+Heart Dance | https://icecast.thisisdax.com/HeartDanceMP3.m3u
+Heart Musicals | https://media-ice.musicradio.com/HeartMusicalsMP3.m3u
+Hitxl 1 Clubsound | https://stream.laut.fm/hitxl1_clubsound.m3u
+I Love Dance 2026 | https://play.ilovemusic.de/ilm_dance-2023-jahrescharts/
+Melodic | https://stream.laut.fm/melodic.pls
+Perfect Dancehits | https://stream.radiojar.com/ep1yv9t3dxhvv
+Progressive Trance Mix | https://stream.laut.fm/progressive-trance-mix.pls
+Radio Paradise | http://stream.radioparadise.com/mp3-128
+Talk | https://talk.live.stream.broadcasting.news/stream-mp3

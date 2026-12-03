@@ -41,7 +41,7 @@ LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*
 
 LIBS    :=  $(shell $(PREFIX)pkg-config --libs SDL2 SDL2_mixer SDL2_image SDL2_ttf 2>/dev/null || \
             echo "-lSDL2_mixer -lSDL2 -lopusfile -lopus -lmodplug -lvorbisidec -logg -lSDL2_image -lpng -ljpeg -lwebp -lSDL2_ttf -lfreetype -lharfbuzz -lgraphite2 -lbz2 -lz") \
-            -lcurl -lssh2 -lmbedtls -lmbedx509 -lmbedcrypto -lminizip -lz -lusbhsfs -lntfs-3g -llwext4 -lsmb2 -lsqlite3 -lnx -lm -lEGL -lGLESv2 -lglapi -ldrm_nouveau
+            -lmpg123 -lcurl -lssh2 -lmbedtls -lmbedx509 -lmbedcrypto -lminizip -lz -lusbhsfs -lntfs-3g -llwext4 -lsmb2 -lsqlite3 -lnx -lm -lEGL -lGLESv2 -lglapi -ldrm_nouveau
 			
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
