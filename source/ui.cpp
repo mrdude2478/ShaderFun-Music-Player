@@ -8,6 +8,7 @@
 #include "smbnet.h"
 #include "usbdrive.h"
 #include "shaderpick.h"
+#include "shaderupdate.h"
 #include <switch.h> // software keyboard (swkbd)
 #include "ftp.h"       // FTP port / user name / password (edited from Settings)
 #include "smbscan.h"  // scanning the SMB share into the database (Network settings)
@@ -709,7 +710,7 @@ const float EQ_TRACK_X0 = 190.0f, EQ_TRACK_X1 = 560.0f, EQ_VALUE_X = 575.0f; // 
 enum RowKind {
 	R_UP, R_PLAYDIR, R_SETDIR, R_DIR, R_FILE,                                   // folder browser
 	R_BACK, R_PLAYALL, R_QUEUEALL, R_QUEUEDIR, R_TRACK, R_HOME_RADIO, R_RADIO_ADD, R_RADIO_STATION, R_RADIO_RENAME, R_RADIO_REMOVE, R_ALBUM, R_ARTIST, R_GENRE, R_PLAYLIST, R_SAVEQUEUE, R_DELPLAYLIST, R_NEWPLAYLIST, R_PICKPLAYLIST, R_RENAMEPLAYLIST, R_NETDIR, R_NETSETTINGS, R_NETFIELD, R_NETCONNECT, R_NETKEEP, R_NETSCAN, R_USBSCAN, R_USBLIB_DRIVE, R_USB_SEARCH, R_USB_ALBUMS, R_USB_ARTISTS, R_USB_GENRES, R_USB_ALL, R_USB_PLAYLISTS, R_USB_FORGET, R_QUEUE_ITEM, R_QUEUE_NOW, R_SONG_LOVE, R_QUEUE_LYRICS, R_SONG_ALBUM, R_SONG_ARTIST, R_SONG_FOLDER, R_SONG_SCAN, R_SONG_PLAYNEXT, R_SONG_REMOVE, R_QUEUE_SAVE, R_QUEUE_CLEAR, R_HIST_CLEAR, R_SMB_SEARCH, R_SMB_ALBUMS, R_SMB_ARTISTS, R_SMB_GENRES, R_SMB_ALL, R_SMB_PLAYLISTS, R_FTPSETTINGS, R_FTPFIELD, R_USBDRIVE, R_USBEJECT, R_SHADER, R_SEARCHAGAIN, // library views
-	R_HOME_FOLDERS, R_HOME_ALBUMS, R_HOME_ARTISTS, R_HOME_GENRES, R_HOME_PLAYLISTS, R_HOME_NETWORK, R_HOME_SMB, R_HOME_USBLIB, R_HOME_USB, R_HOME_RECENT, R_HOME_MOST, R_HOME_ALL, R_HOME_AUTO, R_HOME_RESCAN, R_HOME_RESUME, R_HOME_SLEEP, R_HOME_SLEEPACT, R_HOME_SHADERS, R_HOME_SHORDER, R_HOME_SHSCOPE, R_HOME_SEARCH, R_HOME_ONLINELYR, R_HOME_SETTINGS, R_HOME_SHTOAST, R_HOME_SHFADE, R_HOME_HUDTRACK, R_HOME_HIDENET, R_HOME_RSMODE, R_HOME_LOGPLAYS, R_HOME_DOCKRES, R_HOME_IDLE, R_HOME_IDLEBL, R_HOME_LBON, R_HOME_LBTOKEN, R_HOME_LBNOW, R_HOME_LBALL, R_HOME_RECENTADD, R_HOME_RECENTN, R_HOME_LFMON, R_HOME_LFMKEY, R_HOME_LFMSECRET, R_HOME_LFMLOGIN, R_HOME_LFMNOW, R_HOME_REMOTEON, R_HOME_REMOTEPORT, R_HOME_REMOTEQR, R_HOME_USBAUTO, R_HOME_UPDATECHK, R_HOME_UPDATEGET,
+	R_HOME_FOLDERS, R_HOME_ALBUMS, R_HOME_ARTISTS, R_HOME_GENRES, R_HOME_PLAYLISTS, R_HOME_NETWORK, R_HOME_SMB, R_HOME_USBLIB, R_HOME_USB, R_HOME_RECENT, R_HOME_MOST, R_HOME_ALL, R_HOME_AUTO, R_HOME_RESCAN, R_HOME_RESUME, R_HOME_SLEEP, R_HOME_SLEEPACT, R_HOME_SHADERS, R_HOME_SHORDER, R_HOME_SHSCOPE, R_HOME_SEARCH, R_HOME_ONLINELYR, R_HOME_SETTINGS, R_HOME_SHTOAST, R_HOME_SHFADE, R_HOME_HUDTRACK, R_HOME_HIDENET, R_HOME_RSMODE, R_HOME_LOGPLAYS, R_HOME_DOCKRES, R_HOME_IDLE, R_HOME_IDLEBL, R_HOME_LBON, R_HOME_LBTOKEN, R_HOME_LBNOW, R_HOME_LBALL, R_HOME_RECENTADD, R_HOME_RECENTN, R_HOME_LFMON, R_HOME_LFMKEY, R_HOME_LFMSECRET, R_HOME_LFMLOGIN, R_HOME_LFMNOW, R_HOME_REMOTEON, R_HOME_REMOTEPORT, R_HOME_REMOTEQR, R_HOME_USBAUTO, R_HOME_UPDATECHK, R_HOME_UPDATEGET, R_HOME_SHUPCHK, R_HOME_SHUPGET,
 	R_HOME_EQ, R_EQ_BYPASS, R_EQ_PRESET, R_EQ_BAND0, R_EQ_BAND1, R_EQ_BAND2, R_EQ_BAND3, R_EQ_BAND4, R_EQ_BAND5, R_EQ_BAND6, R_EQ_BAND7, R_EQ_BAND8, R_EQ_BAND9, R_SEPARATOR
 };
 enum PageKind { PG_FOLDERS, PG_HOME, PG_ALBUMS, PG_ARTISTS, PG_GENRES, PG_PLAYLISTS, PG_ALL, PG_ALBUM, PG_ARTIST, PG_GENRE, PG_PLAYLIST, PG_PICKLIST, PG_NETWORK, PG_SMBHOME, PG_USBLIBS, PG_USBHOME, PG_QUEUE, PG_SONGMENU, PG_HISTORY, PG_NETSETTINGS, PG_FTPSETTINGS, PG_USB, PG_SHADERS, PG_SEARCH, PG_SETTINGS, PG_EQUALIZER, PG_RECENT, PG_RADIO, PG_RADIOMENU };
@@ -1748,7 +1749,7 @@ View makeShadersView() {
 	v.kind = PG_SHADERS;
 	v.title = "Shaders";
 	const int n = g_shList ? (int)g_shList->size() : 0;
-	v.subtitle = std::to_string(n) + " available now  -  A: favourite on/off   X: show it";
+	v.subtitle = std::to_string(n) + " available now  -  A: favourite on/off   L3: set as current   X: show it";
 	v.rows.push_back({ R_BACK, "Back", "", "" });
 	for (int i = 0; i < n; i++) {
 		const std::string& p = (*g_shList)[i];
@@ -2356,6 +2357,11 @@ View makeSettingsView() {
 		const std::string tag = updatecheck::latestVersion();
 		v.rows.push_back({ R_HOME_UPDATEGET, tag.empty() ? std::string("Download and install the update") : "Download and install " + tag, "", updatecheck::installStatus() });
 	}
+	v.rows.push_back({ R_HOME_SHUPCHK, "Check for new shaders (GitHub)", "", shaderupdate::status() });
+	if (shaderupdate::installVisible()) {
+		const std::string stag = shaderupdate::latestVersion();
+		v.rows.push_back({ R_HOME_SHUPGET, stag.empty() ? std::string("Download and install the shaders") : "Download and install shaders " + stag, "", shaderupdate::installStatus() });
+	}
 	
 	v.sel = 1;
 	return v;
@@ -2782,6 +2788,28 @@ void libActivate(int idx) {
 		v.confirmDelete = false;
 		std::string err;
 		showToast(updatecheck::startInstall(err) ? std::string("Downloading the update...") : err);
+		settingsChanged();
+		break;
+	}
+	case R_HOME_SHUPCHK: {
+		const bool on = !shaderupdate::enabled();
+		shaderupdate::setEnabled(on);
+		showToast(on ? "Shader update check on: when the app runs it asks GitHub whether new shaders, images or models exist (nothing else is sent)"
+		             : "Shader update check off");
+		settingsChanged();
+		break;
+	}
+	case R_HOME_SHUPGET: {
+		if (shaderupdate::installBusy()) { showToast("The shaders are being installed, please wait"); break; }
+		if (!v.confirmDelete) { // first press only asks
+			v.confirmDelete = true;
+			v.rows[idx].label = "Press A again to install shaders " + shaderupdate::latestVersion();
+			showToast("ShaderFun downloads the new shaders, images and models into switch/shaderfun and keeps running (files with the same name are replaced). Press A again to begin, or move away to cancel");
+			break;
+		}
+		v.confirmDelete = false;
+		std::string err;
+		showToast(shaderupdate::startInstall(err) ? std::string("Downloading the shaders...") : err);
 		settingsChanged();
 		break;
 	}
@@ -3833,8 +3861,8 @@ static Result updateMain(const Input& in) {
 		const uint32_t t = SDL_GetTicks();
 		if (t - lastCheck > 1000) {
 			lastCheck = t;
-			const std::string st = remote::status();
-			if (st != lastStatus) { lastStatus = st; settingsChanged(); }
+			const std::string st2 = remote::status();
+			if (st2 != lastStatus) { lastStatus = st2; settingsChanged(); }
 		}
 	}
 	{ // the update check runs in the background: its row on the Settings page changes from "checking..." to the result
@@ -3844,6 +3872,7 @@ static Result updateMain(const Input& in) {
 		if (t - lastCheck > 1000) {
 			lastCheck = t;
 			const std::string st = updatecheck::status() + "|" + (updatecheck::installVisible() ? updatecheck::installStatus() : std::string());
+			const std::string st2 = st + "|" + shaderupdate::status() + "|" + (shaderupdate::installVisible() ? shaderupdate::installStatus() : std::string());
 			if (st != lastStatus) { lastStatus = st; settingsChanged(); }
 		}
 	}
@@ -4039,7 +4068,7 @@ static Result updateMain(const Input& in) {
 		if (d & BTN_LS_DOWN) libJumpTo((int)cur().rows.size() - 1);
 		{ // a pending "delete playlist" confirmation is cancelled as soon as the selection leaves that row
 			View& cv = cur();
-			if (cv.confirmDelete && (cv.sel < 0 || cv.sel >= (int)cv.rows.size() || (cv.rows[cv.sel].kind != R_DELPLAYLIST && cv.rows[cv.sel].kind != R_USB_FORGET && cv.rows[cv.sel].kind != R_HIST_CLEAR && cv.rows[cv.sel].kind != R_QUEUE_CLEAR && cv.rows[cv.sel].kind != R_HOME_LBALL && cv.rows[cv.sel].kind != R_HOME_UPDATEGET && cv.rows[cv.sel].kind != R_RADIO_REMOVE))) {
+			if (cv.confirmDelete && (cv.sel < 0 || cv.sel >= (int)cv.rows.size() || (cv.rows[cv.sel].kind != R_DELPLAYLIST && cv.rows[cv.sel].kind != R_USB_FORGET && cv.rows[cv.sel].kind != R_HIST_CLEAR && cv.rows[cv.sel].kind != R_QUEUE_CLEAR && cv.rows[cv.sel].kind != R_HOME_LBALL && cv.rows[cv.sel].kind != R_HOME_UPDATEGET && cv.rows[cv.sel].kind != R_HOME_SHUPGET && cv.rows[cv.sel].kind != R_RADIO_REMOVE))) {
 				cv.confirmDelete = false;
 				for (Row& r : cv.rows) {
 					if (r.kind == R_DELPLAYLIST) r.label = "Delete this playlist";
@@ -4054,7 +4083,21 @@ static Result updateMain(const Input& in) {
 		if (g_repRsDown.fire(d & BTN_RS_DOWN, h & BTN_RS_DOWN, dt, 0.35f, 0.09f)) libMove(+1);
 		if (d & BTN_RS_RIGHT) { if (!onQueuePage()) libJumpLetter(+1); }
 		if (d & BTN_RS_LEFT) { if (onQueuePage()) libClose(); else libJumpLetter(-1); }
-		if (d & BTN_L3) libQueueSelected(false);
+		if (d & BTN_L3) {
+			const View& cv = cur();
+			if (cv.kind == PG_SHADERS) { // Shader list: L3 makes the highlighted shader the one that plays (the page stays open)
+				if (cv.sel >= 0 && cv.sel < (int)cv.rows.size() && cv.rows[cv.sel].kind == R_SHADER) {
+					const Row& r = cv.rows[cv.sel];
+					g_shaderRequest = r.path;
+					g_shaderRequestPreview = false;
+					g_prev.lastAsked = r.path;
+					g_prev.timer = 0.0f;         // no pending preview for this row
+					g_prev.origin = r.path;       // the shader that comes back when the page is left (if you preview others after this)
+					showToast("Now playing shader: " + r.label);
+				}
+			}
+			else libQueueSelected(false);
+		}
 		if (d & BTN_A) libActivate(cur().sel);
 		if (d & BTN_B) { if (onQueuePage() || onSongMenuDirect()) libClose(); else libBack(true); }
 		if ((d & BTN_LEFT) && !eqConsumedLeftRight) libBack(false);
@@ -4491,6 +4534,8 @@ void drawLibrary() {
 		case R_HOME_REMOTEPORT: ic = IC_VIZ; iconCol = C_ACCENT; break;
 		case R_HOME_REMOTEQR: ic = IC_VIZ; iconCol = remote::address().empty() ? C_DIM : C_ACCENT; break;
 		case R_HOME_UPDATEGET: ic = IC_PLAY; iconCol = textCol = C_ACCENT; break;
+		case R_HOME_SHUPGET: ic = IC_PLAY; iconCol = textCol = C_ACCENT; break;
+		case R_HOME_SHUPCHK: ic = IC_VIZ; iconCol = !shaderupdate::enabled() ? C_DIM : shaderupdate::available() ? C_ACCENT : C_DIM; break;
 		case R_HOME_UPDATECHK: ic = IC_VIZ; iconCol = !updatecheck::enabled() ? C_DIM : updatecheck::available() ? C_ACCENT : C_DIM; break;
 		case R_HOME_IDLE: ic = IC_VIZ; iconCol = player::configInt("idle_secs", 0) > 0 ? C_ACCENT : C_DIM; break;
 		case R_HOME_IDLEBL: ic = IC_VIZ; iconCol = player::configInt("idle_backlight", 0) ? C_ACCENT : C_DIM; break;

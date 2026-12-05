@@ -3,6 +3,7 @@ build/
 *.nro
 *.elf
 *.nacp
+overrides/
 
 # IDE
 .vs/

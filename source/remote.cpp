@@ -530,10 +530,10 @@ bool readWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t ma
 	return ok;
 }
 
-// ------------------------------------------------------------------ SD page override
+// ------------------------------------------------------------------ SD / ROMFS page override
 // Lets you iterate on the remote page's layout without recompiling: if these files exist under
-// sdmc:/switch/shaderfun/remote/ they are served instead of the embedded page. A whitelist maps
-// the request path to a fixed file name, so the request can never reach anything else on the card.
+// sdmc:/switch/shaderfun/remote/ or romfs:/remote/, they are served instead of the embedded page.
+// Priority: SD Card > ROMFS > Embedded Fallback.
 struct SdPage {
 	const char* url;
 	const char* file;
@@ -547,20 +547,33 @@ const SdPage SD_PAGE[] = {
 	{ "/favicon.ico","favicon.ico","image/x-icon" },
 };
 const char* SD_PAGE_DIR = "sdmc:/switch/shaderfun/remote/";
+const char* ROMFS_PAGE_DIR = "romfs:/remote/";
 const size_t SD_PAGE_MAX = 2 * 1024 * 1024;
 
 struct SdCached { long mtime; long size; std::string body; std::string mime; };
 SDL_mutex* g_sdMu = nullptr;
 std::map<std::string, SdCached> g_sdCache;   // url -> file
 
-// Reads a page file from the SD card, cached until its mtime or size changes (so you can edit on
-// the PC and just hit reload). false = not present / not usable.
+// Reads a page file from the SD card or ROMFS, cached until its mtime or size changes.
+// false = not present / not usable.
 bool readSdPage(const std::string& url, std::string& body, std::string& mime) {
 	for (const SdPage& p : SD_PAGE) {
 		if (url != p.url) continue;
-		const std::string full = std::string(SD_PAGE_DIR) + p.file;
+		
+		// Check SD card first, then ROMFS
+		const std::string sdFull = std::string(SD_PAGE_DIR) + p.file;
+		const std::string romfsFull = std::string(ROMFS_PAGE_DIR) + p.file;
+		std::string full;
 		struct stat st;
-		if (stat(full.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || (size_t)st.st_size > SD_PAGE_MAX) return false;
+
+		if (stat(sdFull.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && (size_t)st.st_size <= SD_PAGE_MAX) {
+			full = sdFull;
+		} else if (stat(romfsFull.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && (size_t)st.st_size <= SD_PAGE_MAX) {
+			full = romfsFull;
+		} else {
+			return false;
+		}
+
 		SDL_LockMutex(g_sdMu);
 		SdCached& c = g_sdCache[url];
 		if (c.body.empty() || c.mtime != (long)st.st_mtime || c.size != (long)st.st_size) {
@@ -980,7 +993,12 @@ void startServer() {
 	if (!g_mu) { g_mu = SDL_CreateMutex(); g_cv = SDL_CreateCond(); }
 	if (!g_artMu) g_artMu = SDL_CreateMutex();
 	if (!g_sdMu) g_sdMu = SDL_CreateMutex();
-	mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
+	
+#ifdef __SWITCH__
+	romfsInit(); // Mount the read-only romfs
+#endif
+
+	//mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
 	g_stop = false;
 	setAddress("", "starting");
 	g_thread = SDL_CreateThread(threadMain, "remote", (void*)(intptr_t)port());
@@ -997,6 +1015,11 @@ void stopServer() {
 	SDL_LockMutex(g_mu);
 	g_jobs.clear();
 	SDL_UnlockMutex(g_mu);
+	
+#ifdef __SWITCH__
+	romfsExit();
+#endif
+
 	setAddress("", "");
 }
 
@@ -1013,7 +1036,12 @@ void init() {
 	if (!g_mu) { g_mu = SDL_CreateMutex(); g_cv = SDL_CreateCond(); }
 	if (!g_artMu) g_artMu = SDL_CreateMutex();
 	if (!g_sdMu) g_sdMu = SDL_CreateMutex();
-	mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
+	
+#ifdef __SWITCH__
+	romfsInit();
+#endif
+
+	//mkdir("sdmc:/switch/shaderfun/remote", 0777);   // harmless if it already exists
 	if (enabled()) startServer();
 }
 
@@ -1084,6 +1112,11 @@ uint32_t queueChanges() { return g_queueChanges; }
 
 uint32_t playlistChanges() { return g_playlistChanges; }
 
-void shutdown() { stopServer(); }
+void shutdown() { 
+	stopServer(); 
+#ifdef __SWITCH__
+	romfsExit(); // Ensure it's unmounted on full app exit
+#endif
+}
 
 } // namespace remote

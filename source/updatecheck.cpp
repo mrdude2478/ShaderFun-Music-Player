@@ -35,11 +35,11 @@
 namespace updatecheck {
 namespace {
 
-const char* const API_URL = "https://api.github.com/repos/mrdude2478/ShaderFun/releases/latest";
-const char* const RELEASES_URL = "https://github.com/mrdude2478/ShaderFun/releases";
+const char* const API_URL = "https://api.github.com/repos/mrdude2478/ShaderFun-Music-Player/releases/latest";
+const char* const RELEASES_URL = "https://github.com/mrdude2478/ShaderFun-Music-Player/releases";
 const char* const USER_AGENT = "ShaderFun-Switch/" APP_VERSION; // GitHub's API refuses requests without a User-Agent
 // A download is only accepted from this repository's release files (the address comes out of GitHub's answer)
-const char* const ASSET_PREFIX = "https://github.com/mrdude2478/ShaderFun/releases/download/";
+const char* const ASSET_PREFIX = "https://github.com/mrdude2478/ShaderFun-Music-Player/releases/download/";
 const char* const APP_DIR = UPDATE_SDMC_ROOT "/switch/shaderfun";
 const char* const UPDATE_DIR = UPDATE_SDMC_ROOT "/switch/shaderfun/update";
 const char* const STAGE_DIR = UPDATE_SDMC_ROOT "/switch/shaderfun/update/stage";
@@ -696,7 +696,7 @@ std::string latestVersion() {
 std::string message() {
 	// plain Latin-1 text for the scroller ('#' and '$' are control characters there, so none are used)
 	return "Update available: ShaderFun " + latestVersion() + " (you have " + std::string(APP_VERSION) +
-		") - download it from github.com/mrdude2478/ShaderFun/releases";
+		") - download it from github.com/mrdude2478/ShaderFun-Music-Player/releases";
 }
 
 std::string status() {

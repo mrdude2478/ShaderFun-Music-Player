@@ -9,7 +9,7 @@
 namespace updatecheck {
 
 const char* currentVersion();   // the version this app was built as (APP_VERSION in the Makefile)
-const char* releasesUrl();      // https://github.com/mrdude2478/ShaderFun/releases
+const char* releasesUrl();      // https://github.com/mrdude2478/ShaderFun-Music-Player/releases
 
 bool enabled();                 // the Settings switch
 bool relaunchEnabled();         // after an install, ask hbmenu to start the new version (on by default; config.ini update_relaunch=0 turns it off)

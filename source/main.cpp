@@ -1,6 +1,4 @@
 /*
-Created By MrDude
-=================
 Controls:
 D-pad Up/Down: Volume control
 D-pad Left/Right: Seek backward/forward 10 seconds
@@ -50,6 +48,7 @@ Hold ZR + Right Stick X: Cycle material (Metallic/Chrome/Neon/Matte)
 #include "equalizer.h"
 #include "usbdrive.h"
 #include "shaderpick.h"
+#include "shaderupdate.h"
 #include "ui.h"
 #include "db.h"
 #include "netstatus.h"
@@ -2145,6 +2144,26 @@ int main(int argc, char* argv[]) {
 			}
 		}
 
+		// Shader updates (Settings: "Check for new shaders"): looks for a newer shader pack on GitHub, and when one was installed
+		// the shader and model lists are refreshed at once (no restart is needed: only files in switch/shaderfun were changed).
+		{
+			static Uint32 lastShaderUpdTick = 0;
+			static bool shaderNoticeShown = false;
+			if (SDL_GetTicks() - lastShaderUpdTick > 2000) {
+				lastShaderUpdTick = SDL_GetTicks();
+				shaderupdate::maintain(wifiConnected());
+				const bool want = shaderupdate::enabled() && shaderupdate::available();
+				if (want && !shaderNoticeShown) ui::toast("New shaders available: " + shaderupdate::latestVersion() + " - Settings > Updates");
+				shaderNoticeShown = want;
+			}
+			std::string installedMsg;
+			if (shaderupdate::takeInstalled(installedMsg)) {
+				g_forceShaderScan = true; // the shader list is rebuilt on this frame
+				model3d::rescan();
+				ui::toast(installedMsg);
+			}
+		}
+
 		// An update was downloaded and unpacked (Settings: "Download and install"): leave the loop. The new files are moved into
 		// place at the very end of main(), once the .nro is no longer in use.
 		{
@@ -2392,6 +2411,7 @@ int main(int argc, char* argv[]) {
 	lrclib::shutdown();    // same for the online lyrics lookup
 	radio::shutdown();     // internet radio: the station stops, and its thread is waited for a moment (before the network goes)
 	updatecheck::exitNote("updatecheck::shutdown");
+	shaderupdate::shutdown();
 	updatecheck::shutdown(); // ... and the update check
 	updatecheck::exitNote("usbdrive::stop");
 	usbdrive::stop();      // unmounts the drives

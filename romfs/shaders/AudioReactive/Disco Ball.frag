@@ -10,7 +10,7 @@ uniform sampler2D iChannel1; // spectrum
 varying vec2 vUV;
 
 // ---- audio tuning ----
-#define GAIN 2.0     // sensitivity: raise if it's too calm, lower if it's always maxed
+#define GAIN 3.0     // sensitivity: raise if it's too calm, lower if it's always maxed
 #define CURVE 0.75   // below 1.0 lifts quiet sounds
 #define PI 3.14159265359
 #define TAU 6.28318530718

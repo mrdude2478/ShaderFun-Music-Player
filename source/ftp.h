@@ -1,6 +1,5 @@
 /*
-Nintendo Switch FTP Plugin
-Created By MrDude
+Minimium Nintendo Switch FTP Plugin
 (Updated: safe start/stop that does not tear down the process-wide socket service)
 */
 

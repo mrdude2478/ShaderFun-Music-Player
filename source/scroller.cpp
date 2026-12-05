@@ -48,7 +48,8 @@ const float TOUCH_SWELL = 1.2f;            // extra amplitude next to the finger
 const float TOUCH_MAGNET = 0.35f;          // 0..1, how strongly letters are pulled towards the finger
 
 const char* DEFAULT_TEXT =
-	"                                   $       *** Created by ***            #            *** MrDude ***                #";
+	//"                                   $       *** Created by ***            #            *** MrDude ***                #";
+	" ";
 
 // ---------------------------------------------------------------- state
 struct Glyph {

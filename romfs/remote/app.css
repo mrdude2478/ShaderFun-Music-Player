@@ -170,7 +170,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;
   box-shadow:0 6px 18px color-mix(in srgb, var(--acc) 35%, transparent)}
 
 /* ---- view ---- */
-#view{padding:10px 14px 96px}
+#view{padding:10px 14px 120px} /* increased bottom padding for footer */
 .bar{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
 .bar input[type=search],.bar input[type=text]{flex:1;min-width:0;
   background:var(--card);border:1px solid var(--line);color:var(--fg);
@@ -266,6 +266,32 @@ h3{margin:18px 4px 8px;font-size:.76rem;text-transform:uppercase;
 .kv span:nth-child(even){word-break:break-word}
 .pth{color:var(--dim);font-size:.8rem;word-break:break-all;margin-top:18px}
 .lovebtn{margin:12px 0 4px}
+
+/* ---- footer links ---- */
+#links {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding: 10px 0 30px;
+  margin-top: -20px; /* pull it slightly up into the padding of #view */
+  border-top: 1px solid var(--line);
+  width: 90%;
+  max-width: 400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+#links a {
+  color: var(--dim);
+  transition: color .15s var(--ease), transform .1s;
+}
+#links a:hover {
+  color: var(--acc);
+  transform: translateY(-2px);
+}
+#links svg {
+  width: 28px;
+  height: 28px;
+}
 
 /* ---- toast ---- */
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);
