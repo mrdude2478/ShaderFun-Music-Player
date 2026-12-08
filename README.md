@@ -587,7 +587,7 @@ Afterwards fix the pkg-config file, because it names Tremor differently from dev
 3. In that list, replace `tremor` with `vorbisidec`.
 
 ## Build Instructions
-git clone https://github.com/mrdude2478/shaderfun.git \
+git clone https://github.com/mrdude2478/ShaderFun-Music-Player.git \
 cd shaderfun\
 make
 
