@@ -746,7 +746,7 @@ bool init() {
 	printf("model3d: ready (models + materials + optional ground)\n");
 
 	mkdir("sdmc:/switch/shaderfun", 0777);
-	mkdir("sdmc:/switch/shaderfun/models", 0777);
+	//mkdir("sdmc:/switch/shaderfun/models", 0777);
 
 	rescan();
 	return true;
